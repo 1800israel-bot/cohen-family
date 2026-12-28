@@ -119,6 +119,7 @@ const findCard = (x, way) => {
 };
 const results = R => `<p class="soft" role="status">${R.length === 1 ? 'ממצא אחד' : R.length + ' ממצאים'}${Object.values(F0).some(Boolean) ? ' <button type="button" class="del" data-clear>ניקוי הסינון</button>' : ''}</p>` + (R.map(x => `<details class="full"><summary><span>${E(x.i.title)}${x.i.level && x.i.level !== 'כתוב במקור' ? ` <small>${E(x.i.level)}</small>` : ''}</span></summary>${findCard(x)}</details>`).join('') || (ready ? '<p class="soft">אין ממצאים לחיפוש הזה.</p>' : ''));
 const refind = () => { $('#fr').innerHTML = results(findings().filter(found)); };
+const era = () => `<section class="band dark"><h2>אנשי ירושלים של פעם</h2><p class="soft" style="margin:10px 0 24px;max-width:62ch">אנשים שחיו בארץ באותם ימים. אלה לא בני המשפחה. רוב הצילומים הם מהפרסומים של פנחס גרייבסקי, שהוציא גם את החוברת על רבי אברהם יעקב.</p><div class="era">${ERA.map(([f, n, t, w]) => `<figure class="${w ? 'w' : ''}"><img class="old" loading="lazy" src="img/${f}.jpg" alt="${E(n)}"><figcaption><b>${E(n)}</b><small>${E(t)}</small></figcaption></figure>`).join('')}</div></section>`;
 const V = {
   home() {
     const L = house === 'fam' ? fam : HIST.filter(p => p.house === house), h = HOUSES.find(x => x.id === house);
@@ -126,6 +127,7 @@ const V = {
     <section class="band"><div class="row between"><h2>${house === 'fam' ? 'האילן שלנו' : E(h.name)}</h2>${searchBox()}</div>
     <div class="row">${house === 'fam' ? addBtn('person', 'הוספת אדם') : ''}</div>
     ${house === 'fam' ? status() + (fam.length ? '<p class="key">כל מסגרת היא זוג אחד. הקו יורד מההורים אל הילד שלהם. <span class="dash"></span> קו מקווקו: לפי המסורת במשפחה, בלי מסמך. לחיצה על שם פותחת את כל מה שידוע.</p>' + tree(fam.filter(inMain)) + '' + (fam.some(p => p.loose) ? `<h3 style="margin:26px 0 14px">קשורים למשפחה, והמקום המדויק באילן להשלמה</h3><div class="row loose">${fam.filter(p => p.loose).map(p => `<div class="box">${leaf(p, childOf(p))}</div>`).join('')}</div>` : '') : ready && !db && !fam.length ? '' : `<p class="note">${ready ? 'האילן עוד ריק. התחילו מהוספת אדם.' : 'טוען את האילן…'}</p>`) : `<p class="soft" style="margin-top:14px">${E(h.sub)}. משפחה היסטורית מהמסמך. טרם נמצא קשר מתועד אל המשפחה שלנו.</p>${tree(L)}`}</section>
+    ${era()}
     <section class="band cloth"><img class="old" src="img/kotel.jpg" alt=""><div class="st"><div><h2>מרומשישוק לירושלים</h2><p style="margin-top:14px">חמש תחנות במסע המשפחה, כמו שאבא סיפר.</p><a class="btn pri" href="#tour">יוצאים למסע</a></div><div><h2>הממצאים</h2><p style="margin-top:14px">מצבות, מפקדים, שטרות וספרים שבהם המשפחה כתובה.</p><a class="btn" href="#finds">לממצאים</a></div></div></section>`;
   },
   mendel() {
