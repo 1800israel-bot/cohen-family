@@ -182,7 +182,7 @@ const V = {
   },
   listen() {
     return `<section class="band"><h2>להאזנה</h2><p style="margin:12px 0 0;max-width:62ch">אבא מספר בקולו על המשפחה, פרק אחרי פרק. לחיצה על שורה ברשימה קופצת לאותו מקום בהקלטה.</p>
-    ${EPIS.map((e, i) => `<article class="ep"><h3>${E(e.t)}</h3><p class="soft">${E(e.by)}, ${E(e.d)}</p><p>${E(e.x)}</p><audio controls preload="none" src="audio/${e.f}.m4a" aria-label="${E(e.t)}"></audio><ol>${e.m.map(([s, n]) => `<li><button type="button" data-ep="${i}" data-sec="${s}"><span>${mmss(s)}</span>${E(n)}</button></li>`).join('')}</ol>${e.n ? `<p class="note">${E(e.n)}</p>` : ''}</article>`).join('')}</section>`;
+    ${EPIS.map((e, i) => `<article class="ep"><h3>${E(e.t)}</h3><p class="soft">${E(e.by)}, ${E(e.d)}</p><p>${E(e.x)}</p><audio controls preload="none" src="audio/${e.f}.mp3" aria-label="${E(e.t)}"></audio><ol>${e.m.map(([s, n]) => `<li><button type="button" data-ep="${i}" data-sec="${s}"><span>${mmss(s)}</span>${E(n)}</button></li>`).join('')}</ol>${e.n ? `<p class="note">${E(e.n)}</p>` : ''}</article>`).join('')}</section>`;
   },
   sources() {
     return `<section class="band"><h2 style="margin-bottom:12px">הצילומים הישנים באתר</h2><p>צילומים אמיתיים מאוסף ספריית הקונגרס. הם מראים את המקום והתקופה, ולא את בני המשפחה.</p><ul class="pl cols">${SHOTS.map(x => `<li><a href="${x[2]}" target="_blank" rel="noopener">${E(x[1])}</a></li>`).join('')}</ul></section>`;
