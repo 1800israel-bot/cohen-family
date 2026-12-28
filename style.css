@@ -63,3 +63,5 @@ footer{background:var(--deep);color:var(--soft);padding:26px max(16px,calc((100v
 .sideT{margin:44px 0 6px;font-size:26px}.sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:26px 34px}.sides section{border-top:1px solid var(--line);padding-top:18px}.sides .fam .box{flex-basis:200px}.sides .soft{margin:4px 0 8px}
 .kt{margin:38px 0 14px;font-size:26px;color:var(--acc)}.ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start}.k{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:16px 18px 6px}.k h4{font:700 21px/1.2 var(--disp);margin:0 0 8px}.k>small{color:var(--soft);font-size:15px}.k .full{border:0;padding:0;margin:4px 0}.k .full>summary{padding:8px 0;font-size:16px}.k .find h3{display:none}
 @media(max-width:600px){.box.main:only-child{flex-basis:270px}.n{padding:9px 4px}.n b{font-size:16px}.n span{font-size:14px}.box.more{flex-basis:90px;padding:9px 6px;font-size:14px}.box{flex-basis:160px}}
+
+.yr{white-space:pre-line}

@@ -29,12 +29,29 @@ const kids = (p, L) => L.filter(c => c.father === p.id || c.mother === p.id);
 const ord = (a, b) => (a.order || 0) - (b.order || 0) || (parseInt(a.birth) || 9999) - (parseInt(b.birth) || 9999);
 // האילן: דור בכל שורה. כל מסגרת היא בית אחד: למעלה מי שנולד למשפחה, ומתחתיו בן או בת הזוג. הקו יורד מהבית ונכנס תמיד לילד עצמו
 const sh = p => p.name ? p.name.replace(/ \(.*\)/, '').replace(/^הגאון /, '').replace(/ (הכהן|כהן|כ״ץ|אוזלאנער)$/, '') : '';
+// תאריכים עבריים: ליד כל שנה או תאריך לועזי נכתב גם העברי. שנה לבדה חופפת לשתי שנים עבריות, ולכן נכתבות שתיהן
+const HY = /ת[א-ת]{0,3}["״׳'][א-ת]?/g;
+const num = n => { n %= 1000; let o = ''; for (const [v, c] of [[400, 'ת'], [300, 'ש'], [200, 'ר'], [100, 'ק']]) while (n >= v) { o += c; n -= v; } if (n === 15 || n === 16) { o += n === 15 ? 'טו' : 'טז'; n = 0; } if (n >= 10) { o += 'יכלמנסעפצ'[(n / 10 | 0) - 1]; n %= 10; } if (n) o += 'אבגדהוזחט'[n - 1]; return o.length > 1 ? o.slice(0, -1) + '״' + o.slice(-1) : o + '׳'; };
+const val = t => [...t].reduce((a, c) => a + (({ א: 1, ב: 2, ג: 3, ד: 4, ה: 5, ו: 6, ז: 7, ח: 8, ט: 9, י: 10, כ: 20, ל: 30, מ: 40, נ: 50, ס: 60, ע: 70, פ: 80, צ: 90, ק: 100, ר: 200, ש: 300, ת: 400 })[c] || 0), 0);
+const CEN = { 1839: 599, 1849: 609, 1855: 615, 1866: 626, 1875: 635 };
+const HM = { Tishri: 'תשרי', Heshvan: 'חשוון', Kislev: 'כסלו', Tevet: 'טבת', Shevat: 'שבט', Adar: 'אדר', 'Adar I': 'אדר א׳', 'Adar II': 'אדר ב׳', Nisan: 'ניסן', Iyar: 'אייר', Sivan: 'סיוון', Tamuz: 'תמוז', Av: 'אב', Elul: 'אלול' };
+const hd = (y, m, d) => { const o = {}; new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).formatToParts(new Date(Date.UTC(y, m - 1, d, 12))).forEach(x => o[x.type] = x.value); return { d: +o.day, m: HM[o.month] || o.month, y: +o.year }; };
+const near = (t, y) => (t.match(HY) || []).filter(h => { const v = val(h); return v === +y - 1240 || v === +y - 1239; })[0];
+const pair = y => CEN[y] ? num(CEN[y]) : `${num(y - 1240)}–${num(y - 1239)}`;
+const GM = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+const heb = (t, y, i) => { const b = t.slice(Math.max(0, i - 16), i), f = b.match(/(\d{1,2})\.(\d{1,2})\.$/), g = b.match(/([א-ת]+) $/), m = g ? GM.findIndex(x => g[1].endsWith(x)) + 1 : 0; if (f) { const h = hd(y, +f[2], +f[1]); return `${num(h.d)} ב${h.m} ${num(h.y)}`; } if (m) { const a = hd(y, m, 1).y, z = hd(y, m, 28).y; return a === z ? num(a) : pair(y); } return pair(y); };
+const hebrew = (t, seen = new Set()) => { let o = '', p = 0; for (const r of t.matchAll(/(?<![\d,/#])(1[5-9]\d\d|20[0-2]\d)(?![\d/])/g)) { const y = +r[1], i = r.index; if (/(עמ[׳']|עמוד|מס[׳']|מספר|סימן|תיק|קבר|כרטיס|HebrewBooks|#|№)\s*[\d–-]*$/.test(t.slice(Math.max(0, i - 20), i))) continue; const e = i + 4, full = /\d\.$/.test(t.slice(0, i)); if (near(t.slice(Math.max(0, i - 45), e + 22), y)) { seen.add(y); continue; } if (seen.has(y) && !full) continue; seen.add(y); const h = heb(t, y, i), in_ = t.lastIndexOf('(', i) > t.lastIndexOf(')', i); o += t.slice(p, e) + (in_ ? `, ${h}` : ` (${h})`); p = e; } return o + t.slice(p); };
+const dates = root => { if (root.nodeType === 3) root = root.parentElement; if (!root?.querySelectorAll || root.closest?.('.tree,.sides,textarea,select,svg,script,style')) return; const w = document.createTreeWalker(root, 4), S = new Map(), L = []; while (w.nextNode()) L.push(w.currentNode); for (const n of L) { if (!/1[5-9]\d\d|20[0-2]\d/.test(n.nodeValue) || n.parentElement.closest('.tree,.sides,textarea,select,svg,script,style')) continue; const b = n.parentElement.closest('p,li,h1,h2,h3,figcaption,summary,a,button,dd,small,article,div') || n.parentElement; if (!S.has(b)) S.set(b, new Set()); const v = hebrew(n.nodeValue, S.get(b)); if (v !== n.nodeValue) n.nodeValue = v; } };
+new MutationObserver(M => { const R = new Set(); M.forEach(m => m.addedNodes.length && R.add(m.target)); R.forEach(r => r.isConnected && ![...R].some(x => x !== r && x.contains(r)) && dates(r)); }).observe(document.body, { childList: true, subtree: true });
 const yr = p => {
-  const f = s => [...new Set(String(s || '').match(/1[5-9]\d\d|20\d\d/g) || [])], b = f(p.birth), d = f(p.death), ca = /בערך|מסתבר|לפי|השערת/.test(p.birth || '') ? 'בערך ' : '', B = b.length === 1 ? ca + b[0] : '', D = (/לפני/.test(p.death || '') ? 'לפני ' : '') + d.join(' או ');
-  return B && D ? `${B} – ${D}` : B ? `${p.g === 'f' ? 'נולדה' : 'נולד'} ${B}` : D ? `${p.g === 'f' ? 'נפטרה' : 'נפטר'} ${D}` : '';
+  const f = s => [...new Set(String(s || '').match(/1[5-9]\d\d|20\d\d/g) || [])], b = f(p.birth), d = f(p.death), ca = /בערך|מסתבר|לפי|השערת/.test(p.birth || '') ? 'בערך ' : '', pre = /לפני/.test(p.death || '') ? 'לפני ' : '';
+  const line = (B, D) => B && D ? `${B} – ${D}` : B ? `${p.g === 'f' ? 'נולדה' : 'נולד'} ${B}` : D ? `${p.g === 'f' ? 'נפטרה' : 'נפטר'} ${D}` : '';
+  const h = (s, y) => near(String(s), y) || pair(y), one = b.length === 1;
+  const G = line(one ? ca + b[0] : '', pre + d.join(' או ')).replace(/לפני $/, ''), H = line(one ? ca + h(p.birth, b[0]) : '', d.length ? pre + [...new Set(d.map(y => h(p.death, y)))].join(' או ') : '');
+  return H ? `${H}\n${G.replace(/^(נולדה?|נפטרה?) /, '')}` : '';
 };
 const childOf = p => { const a = get(p.father), m = get(p.mother), n = [a, m].filter(x => x && x.name).map(sh); return n.length ? `${p.g === 'f' ? 'בת' : 'בן'} ${n.join(' ו')}` : ''; };
-const leaf = (p, x) => `<button type="button" class="n ${p.name ? '' : 'gap'}" data-p="${E(p.id)}">${photo(p) ? `<img src="${photo(p)}" alt="">` : ''}<b>${E(p.name ? title(p) : 'השם לא ידוע')}</b>${x || SUB[p.id] ? `<span>${E(x || SUB[p.id])}</span>` : ''}${bless(p) || yr(p) ? `<small>${E((bless(p) || yr(p)) + (/מסתבר/.test(p.death || '') ? ', מסתבר' : ''))}</small>` : ''}</button>`;
+const leaf = (p, x) => `<button type="button" class="n ${p.name ? '' : 'gap'}" data-p="${E(p.id)}">${photo(p) ? `<img src="${photo(p)}" alt="">` : ''}<b>${E(p.name ? title(p) : 'השם לא ידוע')}</b>${x || SUB[p.id] ? `<span>${E(x || SUB[p.id])}</span>` : ''}${bless(p) || yr(p) ? `<small class="yr">${E((bless(p) || yr(p)) + (/מסתבר/.test(p.death || '') ? ', מסתבר' : ''))}</small>` : ''}</button>`;
 function line(L, target) {
   const up = p => [get(p.father), get(p.mother)].filter(x => x && L.includes(x)), len = (p, n = 0) => n > 30 ? n : Math.max(n, ...up(p).map(x => len(x, n + 1)));
   const path = [target]; while (up(path[0]).length && path.length < 40) path.unshift(up(path[0]).sort((a, b) => len(b) - len(a))[0]);
