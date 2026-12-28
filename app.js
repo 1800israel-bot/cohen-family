@@ -210,6 +210,7 @@ function openPerson(id) {
   <div style="margin-top:14px">${[].concat(p.bio || []).map(b => `<p style="white-space:pre-wrap">${E(b)}</p>`).join('')}</div>
   ${rel.length ? `<section><h3>קשרים</h3><div class="rels">${rel.map(([o, k]) => `<button type="button" data-p="${E(o.id)}"><span class="pic">${pic(o)}</span><span><small>${k}</small><b>${E(title(o))}</b></span></button>`).join('')}</div></section>` : ''}${id === 'gm' ? '<p style="margin-top:14px"><a class="btn pri" href="#mendel">לאילן של משפחת מנדל</a></p>' : ''}
   ${gr.length ? `<section><h3>תמונת הקבר</h3>${photos(gr)}</section>` : ''}
+  ${STONE[id] ? `<section><h3>המצבה</h3>${scans({ imgs: [{ f: STONE[id][0], c: STONE[id][1] }] })}</section>` : ''}
   ${(n => n ? `<p style="margin-top:16px"><button type="button" class="pri" data-docs="${E(id)}">${n === 1 ? 'ממצא אחד: מסמכים ומקורות' : n + ' ממצאים: מסמכים ומקורות'}</button></p>` : '')(findings().filter(x => x.who.includes(id)).length)}
   ${st.length ? `<section><h3>סיפורים</h3>${st.map(s => storyHTML(s, 0)).join('')}</section>` : ''}${ph.length ? `<section><h3>תמונות</h3>${photos(ph)}</section>` : ''}
   ${links.length ? `<section><h3>ספרים ואתרים</h3><ul class="pl">${links.map(linkLi).join('')}</ul></section>` : ''}
