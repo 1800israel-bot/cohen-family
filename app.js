@@ -1,6 +1,6 @@
 {
 const $ = s => document.querySelector(s), E = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const NAV = [['home', 'האילן'], ['people', 'דמויות'], ['stories', 'סיפורים ותמונות'], ['tour', 'המסע'], ['finds', 'ממצאים'], ['search', 'חיפוש וחקר']];
+const NAV = [['home', 'האילן'], ['people', 'דמויות'], ['stories', 'סיפורים ותמונות'], ['listen', 'להאזנה'], ['tour', 'המסע'], ['finds', 'ממצאים'], ['search', 'חיפוש וחקר']];
 const ST = { ok: ['מבוסס על מקור', ''], doc: ['מהמסמך בלבד', 'un'], mix: ['אומת חלקית', 'un'] };
 let fam = [], items = [], db = null, assets = null, sample = null, web = false, canAdd = false, canEdit = false, ready = false;
 let house = 'fam', stop = 0, q = '', form = null, person = null, answer = null, busy = false, filter = 'all', dbErr = '', allF = false;
@@ -180,15 +180,21 @@ const V = {
     <div class="filt"><label>חיפוש<input id="f-q" data-f="q" type="search" value="${E(F0.q)}" placeholder="שם, מקום או מילה"></label>${sel('f-p', 'דמות', 'כל הדמויות', ps.map(p => [p.id, title(p)]))}${sel('f-b', 'ספר או אתר', 'כל המקורות', bs.map(b => [b, b]))}${sel('f-k', 'סוג', 'כל הסוגים', ks.map(k => [k, k]))}</div>
     <div id="fr">${results(R)}</div></section>`;
   },
+  listen() {
+    return `<section class="band"><h2>להאזנה</h2><p style="margin:12px 0 0;max-width:62ch">אבא מספר בקולו על המשפחה, פרק אחרי פרק. לחיצה על שורה ברשימה קופצת לאותו מקום בהקלטה.</p>
+    ${EPIS.map((e, i) => `<article class="ep"><h3>${E(e.t)}</h3><p class="soft">${E(e.by)}, ${E(e.d)}</p><p>${E(e.x)}</p><audio controls preload="none" src="audio/${e.f}.m4a" aria-label="${E(e.t)}"></audio><ol>${e.m.map(([s, n]) => `<li><button type="button" data-ep="${i}" data-sec="${s}"><span>${mmss(s)}</span>${E(n)}</button></li>`).join('')}</ol>${e.n ? `<p class="note">${E(e.n)}</p>` : ''}</article>`).join('')}</section>`;
+  },
   sources() {
     return `<section class="band"><h2 style="margin-bottom:12px">הצילומים הישנים באתר</h2><p>צילומים אמיתיים מאוסף ספריית הקונגרס. הם מראים את המקום והתקופה, ולא את בני המשפחה.</p><ul class="pl cols">${SHOTS.map(x => `<li><a href="${x[2]}" target="_blank" rel="noopener">${E(x[1])}</a></li>`).join('')}</ul></section>`;
   },
 };
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const view = () => { const h = location.hash.slice(1); return V[h] ? h : 'home'; };
 let last = '';
 function render() {
   const v = view(), a = ['q', 'f-q'].includes(document.activeElement?.id) ? document.activeElement : null, aid = a?.id, typed = a?.value, pos = a?.selectionStart, sc = $('.tree')?.scrollLeft;
   $('#nav').innerHTML = NAV.map(([k, n]) => `<a href="#${k}" ${k === v || (v === 'way' && k === 'finds') ? 'aria-current="page"' : ''}>${n}</a>`).join('');
+  if (v === 'listen' && $('.ep')) return; // לא לעצור הקלטה שמתנגנת כשהנתונים מתעדכנים
   $('#main').innerHTML = V[v](); wires();
   const n = aid && document.getElementById(aid); if (n) { n.value = typed; n.focus(); n.setSelectionRange(pos, pos); }
   const T = $('.tree'); if (T) { const k = v + house + fam.length; if (k === last && sc != null) T.scrollLeft = sc; else { const c = T.querySelector('[data-p]')?.getBoundingClientRect(), t = T.getBoundingClientRect(); if (c) T.scrollLeft += c.left + c.width / 2 - t.left - t.width / 2; } last = k; }
@@ -276,6 +282,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (e.target === $('#dlg') && !form) return $('#dlg').close(); if (!b) return; const d = b.dataset;
   if ('close' in d) return $('#dlg').close();
   if (d.p) return openPerson(d.p);
+  if (d.sec) { const A = document.querySelectorAll('.ep audio'), x = A[+d.ep], go = () => { x.currentTime = +d.sec; }; x.readyState ? go() : x.addEventListener('loadedmetadata', go, { once: true }); return void x.play().catch(() => {}); }
   if (d.house) { house = d.house; return render(); }
   if (d.filter) { filter = d.filter; return render(); }
   if (d.stop) { stop = Math.max(0, Math.min(TOUR.length - 1, +d.stop)); return render(); }
@@ -293,6 +300,7 @@ $('#dlg').addEventListener('close', () => { form = person = null; });
 $('#dlg').addEventListener('cancel', e => { if (form && [...$('#ff').querySelectorAll('textarea,input')].some(i => i.value !== i.defaultValue && i.type !== 'checkbox') && !form.warn) { e.preventDefault(); form.warn = 1; $('#ferr').textContent = 'יש שינויים שלא נשמרו. לחיצה נוספת על Esc תסגור.'; } });
 ['input', 'change'].forEach(t => document.addEventListener(t, e => { const f = e.target.dataset?.f; if (f && $('#fr')) { F0[f] = e.target.value; allF = true; refind(); } }));
 document.addEventListener('toggle', e => { const w = e.target.dataset?.who; if (w) openS[e.target.open ? 'add' : 'delete'](w); }, true);
+document.addEventListener('play', e => document.querySelectorAll('audio').forEach(a => a !== e.target && a.pause()), true);
 addEventListener('hashchange', () => { if ($('#dlg').open && !form) $('#dlg').close(); render(); scrollTo(0, 0); });
 let W0 = innerWidth; addEventListener('resize', () => { if (innerWidth !== W0) { W0 = innerWidth; clearTimeout(render.t); render.t = setTimeout(render, 150); } });
 if (typeof SNAP !== 'undefined') { fam = [...SNAP.people].sort(ord); items = [...SNAP.items].sort((a, b) => (b.at || 0) - (a.at || 0)); }
