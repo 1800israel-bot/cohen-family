@@ -72,11 +72,14 @@ function tree(L) {
   const wives = (fatherPath(last, L) || path).slice().reverse().flatMap(p => spouses(p, L).map(w => [w, p])).filter(([w]) => has(w));
   const side = wives.map(([w, h]) => `<section><h3>${E(SIDE[w.id] || (w.name ? `המשפחה של ${sh(w)}` : 'משפחת האישה'))}</h3><p class="soft">${E(`המשפחה של ${w.name ? sh(w) + ', ' : ''}${w.g === 'f' ? 'אשתו' : 'בעלה'} של ${title(h)}`)}</p>${rows(L, line(L, w), seen)}</section>`).join('');
   const rest = L.filter(p => !seen.has(p.id));
-  return `<div class="tree" aria-label="אילן יוחסין">${main}</div>${side ? `<h3 class="sideT">המשפחות של הנשים</h3><div class="sides">${side}</div>` : ''}${rest.length ? `<div class="grid" style="margin-top:26px">${rest.map(p => card(p)).join('')}</div>` : ''}`;
+  return `<div class="tree" aria-label="אילן יוחסין">${main}</div>${side ? `<h3 class="sideT">ענפים וקרובים</h3><p class="soft">המשפחות של הנשים, ומי שקשור לבית.</p><div class="sides">${side}</div>` : ''}${rest.length ? `<div class="grid" style="margin-top:26px">${rest.map(p => card(p)).join('')}</div>` : ''}`;
 }
 // השושלת הראשית הולכת מאב לבן
 const fatherPath = (p, L) => { const a = [p]; while (get(a[0].father) && L.includes(get(a[0].father)) && a.length < 40) a.unshift(get(a[0].father)); return a; };
 const fatherLine = (p, L) => fatherPath(p, L).length;
+// השושלת הראשית לפי סדר הדורות, עם בני הזוג. כל השאר הם ענפים וקרובים, ומוצגים קטן יותר
+const spine = () => { const L = fam.filter(inMain), last = L.reduce((m, p) => fatherLine(p, L) > fatherLine(m, L) || (fatherLine(p, L) === fatherLine(m, L) && ord(p, m) < 0) ? p : m, L[0]); return last ? fatherPath(last, L).flatMap(p => [p, ...spouses(p, L)]) : []; };
+const split = L => { const S = spine().filter(p => L.includes(p)); return [S, L.filter(p => !S.includes(p))]; };
 function wires() {
   document.querySelectorAll('.fam').forEach(f => {
     const o = f.getBoundingClientRect(), at = e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2 - o.left, t: r.top - o.top, b: r.bottom - o.top }; };
@@ -126,7 +129,7 @@ const V = {
     return `<section class="hero"><img class="old main" src="img/walk.jpg" alt="צילום ישן: שני יהודים בסמטה בירושלים"><img class="old two" src="img/street.jpg" alt=""><img class="old three" src="img/arch3.jpg" alt=""><div class="heroText"><h1>שושלת משפחת כהן</h1><p>האילן, התמונות והסיפורים של הבית שלנו.</p></div></section>
     <section class="band"><div class="row between"><h2>${house === 'fam' ? 'האילן שלנו' : E(h.name)}</h2>${searchBox()}</div>
     <div class="row">${house === 'fam' ? addBtn('person', 'הוספת אדם') : ''}</div>
-    ${house === 'fam' ? status() + (fam.length ? '<p class="key">כל מסגרת היא זוג אחד. הקו יורד מההורים אל הילד שלהם. <span class="dash"></span> קו מקווקו: לפי המסורת במשפחה, בלי מסמך. לחיצה על שם פותחת את כל מה שידוע.</p>' + tree(fam.filter(inMain)) + '' + (fam.some(p => p.loose) ? `<h3 style="margin:26px 0 14px">קשורים למשפחה, והמקום המדויק באילן להשלמה</h3><div class="row loose">${fam.filter(p => p.loose).map(p => `<div class="box">${leaf(p, childOf(p))}</div>`).join('')}</div>` : '') : ready && !db && !fam.length ? '' : `<p class="note">${ready ? 'האילן עוד ריק. התחילו מהוספת אדם.' : 'טוען את האילן…'}</p>`) : `<p class="soft" style="margin-top:14px">${E(h.sub)}. משפחה היסטורית מהמסמך. טרם נמצא קשר מתועד אל המשפחה שלנו.</p>${tree(L)}`}</section>
+    ${house === 'fam' ? status() + (fam.length ? '<p class="key">כל מסגרת היא זוג אחד. הקו יורד מההורים אל הילד שלהם. <span class="dash"></span> קו מקווקו: לפי המסורת במשפחה, בלי מסמך. לחיצה על שם פותחת את כל מה שידוע.</p>' + tree(fam.filter(inMain)) + '' + (fam.some(p => p.loose) ? `<p class="soft" style="margin:22px 0 10px">קשורים למשפחה, והמקום המדויק באילן להשלמה:</p><div class="row loose">${fam.filter(p => p.loose).map(p => `<div class="box">${leaf(p, childOf(p))}</div>`).join('')}</div>` : '') : ready && !db && !fam.length ? '' : `<p class="note">${ready ? 'האילן עוד ריק. התחילו מהוספת אדם.' : 'טוען את האילן…'}</p>`) : `<p class="soft" style="margin-top:14px">${E(h.sub)}. משפחה היסטורית מהמסמך. טרם נמצא קשר מתועד אל המשפחה שלנו.</p>${tree(L)}`}</section>
     ${era()}
     <section class="band cloth"><img class="old" src="img/kotel.jpg" alt=""><div class="st"><div><h2>מרומשישוק לירושלים</h2><p style="margin-top:14px">חמש תחנות במסע המשפחה, כמו שאבא סיפר.</p><a class="btn pri" href="#tour">יוצאים למסע</a></div><div><h2>הממצאים</h2><p style="margin-top:14px">מצבות, מפקדים, שטרות וספרים שבהם המשפחה כתובה.</p><a class="btn" href="#finds">לממצאים</a></div></div></section>`;
   },
@@ -137,12 +140,12 @@ const V = {
   },
   people() {
     const L = filter === 'fam' ? fam : filter === 'hist' ? HIST : all();
-    return `<section class="band"><div class="row between"><h2>דמויות</h2>${searchBox()}</div><div class="row tabs" style="margin-bottom:22px">${addBtn('person', 'הוספת אדם')}</div>${status()}<div class="grid">${L.map(p => card(p)).join('')}</div></section>`;
+    return `<section class="band"><div class="row between"><h2>דמויות</h2>${searchBox()}</div><div class="row tabs" style="margin-bottom:22px">${addBtn('person', 'הוספת אדם')}</div>${status()}${(([a, b]) => `<h3 class="gT">השושלת הראשית, מאב לבן</h3><div class="grid">${a.map(p => card(p)).join('')}</div>${b.length ? `<h3 class="gT small">אחים, ענפים וקרובים</h3><div class="grid mini">${b.map(p => card(p)).join('')}</div>` : ''}`)(split(L))}</section>`;
   },
   stories() {
-    const ph = items.filter(i => i.type === 'photo'), by = all().map(p => [p, stories().filter(s => s.p === p)]).filter(r => r[1].length);
+    const ph = items.filter(i => i.type === 'photo'), by = split(all()).flatMap((g, n) => g.map(p => [p, n])).map(([p, n]) => [p, stories().filter(s => s.p === p), n]).filter(r => r[1].length);
     return `<section class="band"><div class="row between"><h2>סיפורים לפי דמות</h2><div class="row">${addBtn('story', 'הוספת סיפור')}${addBtn('photo', 'הוספת תמונה')}</div></div>${status()}
-    ${by.map(([p, S]) => `<details class="who" data-who="${E(p.id)}" ${openS.has(p.id) ? 'open' : ''}><summary><span class="pic">${pic(p)}</span><span><b>${E(title(p))}</b><small>${S.length === 1 ? 'סיפור אחד' : S.length + ' סיפורים'}</small></span></summary><div class="cols">${S.map(s => storyHTML(s, 0)).join('')}</div><button type="button" data-p="${E(p.id)}">לדף המלא</button></details>`).join('') || '<p class="soft">עוד אין סיפורים.</p>'}</section><section class="band dark"><h2 style="margin-bottom:18px">אלבום</h2>${ph.length ? photos(ph) : '<p class="soft">עוד אין תמונות. מי שקיבל הרשאה יכול להעלות כאן צילומים, תעודות ומצבות.</p>'}</section>`;
+    ${by.map(([p, S, n], i) => `${n && !by[i - 1]?.[2] ? '<h3 class="gT small">אחים, ענפים וקרובים</h3>' : ''}<details class="who ${n ? 'mini' : ''}" data-who="${E(p.id)}" ${openS.has(p.id) ? 'open' : ''}><summary><span class="pic">${pic(p)}</span><span><b>${E(title(p))}</b><small>${S.length === 1 ? 'סיפור אחד' : S.length + ' סיפורים'}</small></span></summary><div class="cols">${S.map(s => storyHTML(s, 0)).join('')}</div><button type="button" data-p="${E(p.id)}">לדף המלא</button></details>`).join('') || '<p class="soft">עוד אין סיפורים.</p>'}</section><section class="band dark"><h2 style="margin-bottom:18px">אלבום</h2>${ph.length ? photos(ph) : '<p class="soft">עוד אין תמונות. מי שקיבל הרשאה יכול להעלות כאן צילומים, תעודות ומצבות.</p>'}</section>`;
   },
   tour() {
     const t = TOUR[stop];
@@ -168,7 +171,7 @@ const V = {
   finds() {
     const L = findings(), by = new Map(L.map(x => [x.i.id, x])), head = `<section class="band"><h2>ממצאים</h2>`;
     if (!allF && !Object.values(F0).some(Boolean)) return `${head}<p style="margin:12px 0 0;max-width:62ch">הדברים החשובים שמצאנו על המשפחה, עם המקור לכל אחד.</p>${status()}
-    ${KEY.map(([t, R]) => `<h3 class="kt">${E(t)}</h3><div class="ks">${R.map(([id, n, x]) => { const f = by.get(id); if (!f) return ''; return `<article class="k"><h4>${E(n)}</h4><p>${E(x)}</p>${f.i.level && f.i.level !== 'כתוב במקור' ? `<small>${E(f.i.level)}</small>` : ''}<details class="full"><summary>הצילום והמקור</summary>${findCard(f)}</details></article>`; }).join('')}</div>`).join('')}
+    ${KEY.map(([t, R]) => `<h3 class="kt">${E(t)}</h3><div class="ks ${/הנשים/.test(t) ? 'mini' : ''}">${R.map(([id, n, x]) => { const f = by.get(id); if (!f) return ''; return `<article class="k"><h4>${E(n)}</h4><p>${E(x)}</p>${f.i.level && f.i.level !== 'כתוב במקור' ? `<small>${E(f.i.level)}</small>` : ''}<details class="full"><summary>הצילום והמקור</summary>${findCard(f)}</details></article>`; }).join('')}</div>`).join('')}
     <h3 class="kt">מה עוד פתוח</h3><ul class="pl">${OPEN.map(x => `<li>${E(x)}</li>`).join('')}</ul>
     <div class="row" style="margin-top:30px"><button type="button" class="pri" data-all="1">כל ${L.length} הממצאים, עם חיפוש</button><a class="btn" href="#way">איך הגענו לזה</a></div></section>`;
     const ps = all().filter(p => L.some(x => x.who.includes(p.id))), bs = [...new Set(L.flatMap(x => x.books))].sort((a, b) => a.localeCompare(b, 'he')), ks = KINDS.filter(k => L.some(x => x.kind === k)), R = L.filter(found);
