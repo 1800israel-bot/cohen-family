@@ -1,9 +1,9 @@
 {
 const $ = s => document.querySelector(s), E = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const NAV = [['home', 'האילן'], ['people', 'דמויות'], ['stories', 'סיפורים ותמונות'], ['tour', 'המסע'], ['finds', 'ממצאים'], ['way', 'הדרך'], ['search', 'חיפוש וחקר']];
+const NAV = [['home', 'האילן'], ['people', 'דמויות'], ['stories', 'סיפורים ותמונות'], ['tour', 'המסע'], ['finds', 'ממצאים'], ['search', 'חיפוש וחקר']];
 const ST = { ok: ['מבוסס על מקור', ''], doc: ['מהמסמך בלבד', 'un'], mix: ['אומת חלקית', 'un'] };
 let fam = [], items = [], db = null, assets = null, sample = null, web = false, canAdd = false, canEdit = false, ready = false;
-let house = 'fam', stop = 0, q = '', form = null, person = null, answer = null, busy = false, filter = 'all', dbErr = '';
+let house = 'fam', stop = 0, q = '', form = null, person = null, answer = null, busy = false, filter = 'all', dbErr = '', allF = false;
 const all = () => [...fam, ...HIST], get = id => all().find(p => p.id === id);
 const title = p => (p.name || p.role || 'ללא שם') + (p.name && p.living === false && p.death ? ' ז״ל' : ''), years = p => !p.birth && p.death ? (p.g === 'f' ? 'נפטרה ' : 'נפטר ') + p.death : [p.birth, p.death].filter(Boolean).join(' – ');
 const of = (id, t) => items.filter(i => i.person === id && i.type === t);
@@ -27,21 +27,45 @@ const relations = (p, L) => {
 };
 const kids = (p, L) => L.filter(c => c.father === p.id || c.mother === p.id);
 const ord = (a, b) => (a.order || 0) - (b.order || 0) || (parseInt(a.birth) || 9999) - (parseInt(b.birth) || 9999);
+// האילן: דור בכל שורה. כל מסגרת היא בית אחד: למעלה מי שנולד למשפחה, ומתחתיו בן או בת הזוג. הקו יורד מהבית ונכנס תמיד לילד עצמו
+const sh = p => p.name ? p.name.replace(/ \(.*\)/, '').replace(/^הגאון /, '').replace(/ (הכהן|כהן|כ״ץ|אוזלאנער)$/, '') : '';
+const yr = p => {
+  const f = s => [...new Set(String(s || '').match(/1[5-9]\d\d|20\d\d/g) || [])], b = f(p.birth), d = f(p.death), ca = /בערך|מסתבר|לפי|השערת/.test(p.birth || '') ? 'בערך ' : '', B = b.length === 1 ? ca + b[0] : '', D = (/לפני/.test(p.death || '') ? 'לפני ' : '') + d.join(' או ');
+  return B && D ? `${B} – ${D}` : B ? `${p.g === 'f' ? 'נולדה' : 'נולד'} ${B}` : D ? `${p.g === 'f' ? 'נפטרה' : 'נפטר'} ${D}` : '';
+};
+const childOf = p => { const a = get(p.father), m = get(p.mother), n = [a, m].filter(x => x && x.name).map(sh); return n.length ? `${p.g === 'f' ? 'בת' : 'בן'} ${n.join(' ו')}` : ''; };
+const leaf = (p, x) => `<button type="button" class="n ${p.name ? '' : 'gap'}" data-p="${E(p.id)}">${photo(p) ? `<img src="${photo(p)}" alt="">` : ''}<b>${E(p.name ? title(p) : 'השם לא ידוע')}</b>${x ? `<span>${E(x)}</span>` : ''}${bless(p) || yr(p) ? `<small>${E(bless(p) || yr(p))}</small>` : ''}</button>`;
+function line(L, target) {
+  const up = p => [get(p.father), get(p.mother)].filter(x => x && L.includes(x)), len = (p, n = 0) => n > 30 ? n : Math.max(n, ...up(p).map(x => len(x, n + 1)));
+  const path = [target]; while (up(path[0]).length && path.length < 40) path.unshift(up(path[0]).sort((a, b) => len(b) - len(a))[0]);
+  return path;
+}
+function rows(L, path, seen) {
+  return `<div class="fam"><svg aria-hidden="true"></svg>${path.map((m, i) => {
+    const par = path[i - 1], K = par ? [...new Set([m, ...[par, ...spouses(par, L)].flatMap(x => kids(x, L))])].sort(ord) : [m], more = par && MORE[par.id];
+    const box = p => { seen.add(p.id); const sp = spouses(p, L); sp.forEach(x => seen.add(x.id));
+      return `<div class="box ${p === m ? 'main' : ''}" data-b="${E(p.id)}" ${par ? `data-u="${E(par.id)}"` : ''} ${SOFT.includes(p.id) ? 'data-soft' : ''}>${leaf(p, childOf(p))}${WED[p.id] ? `<i>${E(WED[p.id][0])}</i><div class="n"><b>${E(WED[p.id][1])}</b></div>` : ''}${sp.map(x => `<i>${x.g === 'f' ? 'אשתו' : 'בעלה'}</i>${leaf(x, childOf(x))}`).join('')}${(p.id === 'gf' || sp.some(x => x.id === 'gm')) && view() !== 'mendel' ? '<a href="#mendel">משפחת מנדל</a>' : ''}</div>`; };
+    return `<div class="gen">${K.map(box).join('')}${more ? `<div class="box more" data-u="${E(par.id)}"><small>${E(more)}</small></div>` : ''}</div>`;
+  }).join('')}</div>`;
+}
 function tree(L) {
-  const seen = new Set(), has = p => L.some(o => o.id === p.father || o.id === p.mother);
-  const unit = p => {
-    if (seen.has(p.id)) return `<li>${card(p)}<small class="soft">ההמשך באילן הסמוך</small></li>`;
-    seen.add(p.id); const sp = spouses(p, L), again = sp.filter(s => has(s) && seen.has(s.id)).length && sp.length;
-    sp.forEach(s => { if (!has(s)) seen.add(s.id); });
-    const ch = again ? [] : [...new Set([p, ...sp].flatMap(x => kids(x, L)))].sort(ord);
-    return `<li><div class="couple">${cardT(p)}${sp.map(s => cardT(s)).join('')}</div>${ch.length ? `<ul>${ch.map(unit).join('')}</ul>` : ''}</li>`;
-  };
-  const depth = (p, n = 0) => n > 30 ? n : Math.max(n, ...kids(p, L).map(c => depth(c, n + 1)));
-  const roots = L.filter(p => !has(p) && !spouses(p, L).some(has)).sort((a, b) => depth(b) - depth(a) || ord(a, b));
-  let h = roots.map(r => seen.has(r.id) ? '' : `<ul>${unit(r)}</ul>`).join('');
-  // הורים של בני זוג שנכנסו למשפחה בנישואין
-  h += L.filter(p => !has(p) && !seen.has(p.id)).map(r => seen.has(r.id) ? '' : `<ul>${unit(r)}</ul>`).join('');
-  return `<div class="tree" tabindex="0" aria-label="אילן יוחסין"><div>${h}</div></div>`;
+  const seen = new Set(), has = p => L.some(o => o.id === p.father || o.id === p.mother), len = p => line(L, p).length;
+  const last = [...L].sort((a, b) => (kids(a, L).length > 0) - (kids(b, L).length > 0) || (a.father && L.includes(get(a.father)) && get(a.father).g !== 'f' ? 0 : 1) - (b.father && L.includes(get(b.father)) ? 0 : 1) || ord(a, b)).reduce((m, p) => fatherLine(p, L) > fatherLine(m, L) ? p : m, L[0]);
+  const path = line(L, last).filter(Boolean), main = rows(L, fatherPath(last, L) || path, seen);
+  const wives = (fatherPath(last, L) || path).slice().reverse().flatMap(p => spouses(p, L).map(w => [w, p])).filter(([w]) => has(w));
+  const side = wives.map(([w, h]) => `<section><h3>${E(SIDE[w.id] || (w.name ? `המשפחה של ${sh(w)}` : 'משפחת האישה'))}</h3><p class="soft">${E(`המשפחה של ${w.name ? sh(w) + ', ' : ''}${w.g === 'f' ? 'אשתו' : 'בעלה'} של ${title(h)}`)}</p>${rows(L, line(L, w), seen)}</section>`).join('');
+  const rest = L.filter(p => !seen.has(p.id));
+  return `<div class="tree" aria-label="אילן יוחסין">${main}</div>${side ? `<h3 class="sideT">המשפחות של הנשים</h3><div class="sides">${side}</div>` : ''}${rest.length ? `<div class="grid" style="margin-top:26px">${rest.map(p => card(p)).join('')}</div>` : ''}`;
+}
+// השושלת הראשית הולכת מאב לבן
+const fatherPath = (p, L) => { const a = [p]; while (get(a[0].father) && L.includes(get(a[0].father)) && a.length < 40) a.unshift(get(a[0].father)); return a; };
+const fatherLine = (p, L) => fatherPath(p, L).length;
+function wires() {
+  document.querySelectorAll('.fam').forEach(f => {
+    const o = f.getBoundingClientRect(), at = e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2 - o.left, t: r.top - o.top, b: r.bottom - o.top }; };
+    let h = ''; [...f.querySelectorAll('.box[data-u]')].sort((a, b) => b.matches('.more') - a.matches('.more')).forEach(c => { const u = [...f.querySelectorAll('.box')].find(x => x.dataset.b === c.dataset.u); if (!u) return; const a = at(u), b = at(c), y = b.t - 17, x = v => Math.round(v) + .5; h += `<path d="M${x(a.x)} ${a.b}V${x(y)}H${x(b.x)}V${b.t}" class="${c.matches('.more') ? 'dim' : 'soft' in c.dataset ? 'soft' : ''}"/>`; });
+    const s = f.querySelector('svg'); s.setAttribute('viewBox', `0 0 ${o.width} ${o.height}`); s.style.height = o.height + 'px'; s.innerHTML = h;
+  });
 }
 const graves = id => of(id, 'photo').filter(x => x.kind === 'grave');
 const gaps = p => p.bridge ? ['כמה דורות חסרים כאן, ומה שמותיהם'] : [...(p.open || []), ...[!p.name && 'שם מלא', !p.birth && 'תאריך לידה', p.name && !p.living && !p.death && 'תאריך פטירה', p.name && !p.living && !p.grave && 'מקום הקבר', p.name && !p.living && !graves(p.id).length && 'תמונת הקבר', !p.place && 'מקום', !p.father && 'שם האב', !p.mother && 'שם האם', !photo(p) && 'תמונה', !p.bio && !of(p.id, 'story').length && 'סיפור או קורות חיים'].filter(Boolean)];
@@ -52,7 +76,7 @@ const stories = () => [...items.filter(i => i.type === 'story' && get(i.person))
 // צילום הדף המקורי, ומתחתיו קישור לספר עצמו
 const how = w => w ? `<p class="how"><b>איך הגענו לזה:</b> ${E(w)}</p>` : '';
 const scans = s => (Array.isArray(s.imgs) ? s.imgs : []).filter(x => /^q-[\w-]+$/.test(x?.f)).map(x => `<figure class="scan"><div tabindex="0" ${x.w ? 'class="w"' : ''} role="group" aria-label="${E(x.c)}"><img loading="lazy" src="img/${x.f}.png" alt="צילום של המקור: ${E(x.c)}"></div><figcaption>${E(x.c)}</figcaption></figure>`).join('') + (safe(s.url) ? `<p><a href="${E(s.url)}" target="_blank" rel="noopener">למקור עצמו</a></p>` : '');
-const storyHTML = (s, link = 1) => `<article class="item"><h3>${E(s.t)}</h3><p style="white-space:pre-wrap">${E(s.x)}</p>${scans(s)}${how(s.way)}<small>${E(s.src)}</small> ${link ? `<button type="button" class="del" data-p="${E(s.p.id)}">${E(title(s.p))}</button>` : ''} ${delBtn(s.id)}</article>`;
+const storyHTML = (s, link = 1) => `<article class="item"><h3>${E(s.t)}</h3><p style="white-space:pre-wrap">${E(s.x)}</p>${scans(s)}<small>${E(s.src)}</small> ${link ? `<button type="button" class="del" data-p="${E(s.p.id)}">${E(title(s.p))}</button>` : ''} ${delBtn(s.id)}</article>`;
 const delBtn = id => id && canEdit ? `<button type="button" class="del" data-del="${E(id)}">מחיקה</button>` : '';
 const photos = L => `<div class="gal">${L.filter(f => /^[\w-]+$/.test(f.asset)).map(f => `<figure><img loading="lazy" src="/_blob/${f.asset}" alt="${E(f.caption || 'תמונה')}"><figcaption>${E(f.caption)} ${delBtn(f.id)}</figcaption></figure>`).join('')}</div>`;
 const linkLi = l => safe(l[1]) ? `<li><a href="${E(l[1])}" target="_blank" rel="noopener">${E(l[0])}</a> <span class="tag un">${E(l[2])}</span></li>` : '';
@@ -72,11 +96,11 @@ const findings = () => {
   ].sort((a, b) => a.n - b.n || (a.n === 1 ? (a.i.order || 99) - (b.i.order || 99) : (b.i.at || 0) - (a.i.at || 0)));
 };
 const found = x => (!F0.p || x.who.includes(F0.p)) && (!F0.b || x.books.includes(F0.b)) && (!F0.k || x.kind === F0.k) && flat(F0.q).split(/\s+/).filter(Boolean).every(w => flat([x.i.title, x.i.text, x.i.full, x.i.by, x.i.date, ...x.books, ...x.who.map(p => title(get(p)))].join(' ')).includes(w));
-const findCard = x => {
+const findCard = (x, way) => {
   const i = x.i, u = [...(safe(i.url) ? [[i.type === 'doc' ? i.book : i.type === 'link' ? 'פתיחת המקור' : book(i.url, 'למקור'), i.url]] : []), ...(i.links || []).map(l => [l.t, l.u])];
-  return `<article class="item find"><h3>${E(i.title)}</h3><div class="meta"><span class="tag">${E(x.kind)}</span>${i.level ? `<span class="tag ${i.level === 'כתוב במקור' ? '' : 'un'}">${E(i.level)}</span>` : ''}${i.date ? `<small>${E(i.date)}</small>` : ''}</div>${i.text ? `<p class="ans">${E(i.text)}</p>` : ''}${scans({ imgs: i.imgs })}${how(HOW[i.id])}${i.full ? `<details class="full"><summary>הנוסח המלא</summary><p class="ans">${E(i.full)}</p></details>` : ''}${u.length ? '<p class="srcs">מקור: ' : ''}${u.map(([t, h]) => safe(h) ? `<a href="${E(h)}" target="_blank" rel="noopener">${E(t)}</a>` : '').join(' · ')}${u.length ? '</p>' : ''}<div class="meta">${x.who.map(p => `<button type="button" class="del" data-p="${E(p)}">${E(title(get(p)))}</button>`).join('')}${delBtn(i.id)}</div></article>`;
+  return `<article class="item find"><h3>${E(i.title)}</h3><div class="meta"><span class="tag">${E(x.kind)}</span>${i.level ? `<span class="tag ${i.level === 'כתוב במקור' ? '' : 'un'}">${E(i.level)}</span>` : ''}${i.date ? `<small>${E(i.date)}</small>` : ''}</div>${i.text ? `<p class="ans">${E(i.text)}</p>` : ''}${scans({ imgs: i.imgs })}${way ? how(HOW[i.id]) : ''}${i.full ? `<details class="full"><summary>הנוסח המלא</summary><p class="ans">${E(i.full)}</p></details>` : ''}${u.length ? '<p class="srcs">מקור: ' : ''}${u.map(([t, h]) => safe(h) ? `<a href="${E(h)}" target="_blank" rel="noopener">${E(t)}</a>` : '').join(' · ')}${u.length ? '</p>' : ''}<div class="meta">${x.who.map(p => `<button type="button" class="del" data-p="${E(p)}">${E(title(get(p)))}</button>`).join('')}${delBtn(i.id)}</div></article>`;
 };
-const results = R => `<p class="soft" role="status">${R.length === 1 ? 'ממצא אחד' : R.length + ' ממצאים'}${Object.values(F0).some(Boolean) ? ' <button type="button" class="del" data-clear>ניקוי הסינון</button>' : ''}</p>` + (R.map(findCard).join('') || (ready ? '<p class="soft">אין ממצאים לחיפוש הזה.</p>' : ''));
+const results = R => `<p class="soft" role="status">${R.length === 1 ? 'ממצא אחד' : R.length + ' ממצאים'}${Object.values(F0).some(Boolean) ? ' <button type="button" class="del" data-clear>ניקוי הסינון</button>' : ''}</p>` + (R.map(x => `<details class="full"><summary><span>${E(x.i.title)}${x.i.level && x.i.level !== 'כתוב במקור' ? ` <small>${E(x.i.level)}</small>` : ''}</span></summary>${findCard(x)}</details>`).join('') || (ready ? '<p class="soft">אין ממצאים לחיפוש הזה.</p>' : ''));
 const refind = () => { $('#fr').innerHTML = results(findings().filter(found)); };
 const V = {
   home() {
@@ -84,8 +108,8 @@ const V = {
     return `<section class="hero"><img class="old main" src="img/walk.jpg" alt="צילום ישן: שני יהודים בסמטה בירושלים"><img class="old two" src="img/street.jpg" alt=""><img class="old three" src="img/arch3.jpg" alt=""><div class="heroText"><h1>שושלת משפחת כהן</h1><p>האילן, התמונות והסיפורים של הבית שלנו.</p></div></section>
     <section class="band"><div class="row between"><h2>${house === 'fam' ? 'האילן שלנו' : E(h.name)}</h2>${searchBox()}</div>
     <div class="row">${house === 'fam' ? addBtn('person', 'הוספת אדם') : ''}</div>
-    ${house === 'fam' ? status() + (fam.length ? tree(fam.filter(inMain)) + '<p class="soft">לחיצה על דמות פותחת את הסיפורים, התאריכים והקשרים שלה. מי שעוד אין תמונה שלו מופיע עם אות ועם צילום ישן של ירושלים.</p>' + (fam.some(p => p.loose) ? `<h3 style="margin:26px 0 14px">קשורים למשפחה, והמקום המדויק באילן להשלמה</h3><div class="grid">${fam.filter(p => p.loose).map(p => card(p)).join('')}</div>` : '') : ready && !db && !fam.length ? '' : `<p class="note">${ready ? 'האילן עוד ריק. התחילו מהוספת אדם.' : 'טוען את האילן…'}</p>`) : `<p class="soft" style="margin-top:14px">${E(h.sub)}. משפחה היסטורית מהמסמך. טרם נמצא קשר מתועד אל המשפחה שלנו.</p>${tree(L)}`}</section>
-    <section class="band cloth"><img class="old" src="img/kotel.jpg" alt=""><div class="st"><div><h2>מרומשישוק לירושלים</h2><p style="margin-top:14px">חמש תחנות במסע המשפחה, כמו שאבא סיפר.</p><a class="btn pri" href="#tour">יוצאים למסע</a></div><div><h2>מה עוד לא יודעים</h2><p style="margin-top:14px">${[...fam, ...HIST].reduce((n, p) => n + gaps(p).length, 0)} פרטים חסרים כרגע. בדף של כל דמות כתוב מה עוד לא ידוע עליה.</p><a class="btn" href="#finds">מה כבר מצאנו</a></div></div></section>`;
+    ${house === 'fam' ? status() + (fam.length ? '<p class="key">כל מסגרת היא זוג אחד. הקו יורד מההורים אל הילד שלהם. <span class="dash"></span> קו מקווקו: לפי המסורת במשפחה, בלי מסמך. לחיצה על שם פותחת את כל מה שידוע.</p>' + tree(fam.filter(inMain)) + '' + (fam.some(p => p.loose) ? `<h3 style="margin:26px 0 14px">קשורים למשפחה, והמקום המדויק באילן להשלמה</h3><div class="grid">${fam.filter(p => p.loose).map(p => card(p)).join('')}</div>` : '') : ready && !db && !fam.length ? '' : `<p class="note">${ready ? 'האילן עוד ריק. התחילו מהוספת אדם.' : 'טוען את האילן…'}</p>`) : `<p class="soft" style="margin-top:14px">${E(h.sub)}. משפחה היסטורית מהמסמך. טרם נמצא קשר מתועד אל המשפחה שלנו.</p>${tree(L)}`}</section>
+    <section class="band cloth"><img class="old" src="img/kotel.jpg" alt=""><div class="st"><div><h2>מרומשישוק לירושלים</h2><p style="margin-top:14px">חמש תחנות במסע המשפחה, כמו שאבא סיפר.</p><a class="btn pri" href="#tour">יוצאים למסע</a></div><div><h2>הממצאים</h2><p style="margin-top:14px">מצבות, מפקדים, שטרות וספרים שבהם המשפחה כתובה.</p><a class="btn" href="#finds">לממצאים</a></div></div></section>`;
   },
   mendel() {
     const L = fam.filter(inMendel);
@@ -116,26 +140,34 @@ const V = {
   way() {
     const L = findings(), by = new Map(L.map(x => [x.i.id, x])), ST = new Map(items.filter(i => i.type === 'story').map(i => [i.id, i])), pics = new Set(items.flatMap(i => (i.imgs || []).map(x => x.f))).size;
     const row = id => { const x = by.get(id) || (ST.has(id) ? { i: ST.get(id), kind: 'סיפור', who: [ST.get(id).person].filter(get), books: [] } : null); if (!x) return ''; const f = (x.i.imgs || [])[0]?.f;
-      return `<details class="full"><summary>${f && /^q-[\w-]+$/.test(f) ? `<img loading="lazy" src="img/${f}.png" alt="">` : ''}<span>${E(x.i.title)}${x.i.level ? ` <small>${E(x.i.level)}</small>` : ''}</span></summary>${findCard(x)}</details>`; };
+      return `<details class="full"><summary>${f && /^q-[\w-]+$/.test(f) ? `<img loading="lazy" src="img/${f}.png" alt="">` : ''}<span>${E(x.i.title)}${x.i.level ? ` <small>${E(x.i.level)}</small>` : ''}</span></summary>${findCard(x, 1)}</details>`; };
     return `<section class="band"><h2>הדרך</h2><p style="margin:12px 0 8px;max-width:62ch">כאן רואים איך הגענו לכל דבר: מאיפה התחלנו, מה פתחנו, מה מצאנו, ואיפה נתקענו. לחיצה על ממצא פותחת את הצילום, את הקישור ואת ההסבר.</p>${status()}${L.length ? `<p class="soft">${L.length} ממצאים, ${pics} צילומים של מקורות.</p>` : ''}
     <ol class="way">${WAY.map(w => `<li><h3>${E(w.t)}</h3><p>${E(w.x)}</p>${w.f.map(row).join('')}</li>`).join('')}</ol></section>
     <section class="band cloth"><h2>מה בדקנו וירד</h2><ul class="pl">${DEAD.map(([t, x, f]) => `<li><b>${E(t)}.</b> ${E(x)}${f.map(row).join('')}</li>`).join('')}</ul></section>
     <section class="band"><h2>מה עוד פתוח</h2><ul class="pl">${LEFT.map(([t, x]) => `<li><b>${E(t)}.</b> ${E(x)}</li>`).join('')}</ul><h3 style="margin:30px 0 10px">מה לא הצלחנו לפתוח</h3><ul class="pl">${SHUT.map(([t, x]) => `<li><b>${E(t)}:</b> ${E(x)}</li>`).join('')}</ul></section>`;
   },
   finds() {
-    const L = findings(), ps = all().filter(p => L.some(x => x.who.includes(p.id))), bs = [...new Set(L.flatMap(x => x.books))].sort((a, b) => a.localeCompare(b, 'he')), ks = KINDS.filter(k => L.some(x => x.kind === k)), R = L.filter(found);
+    const L = findings(), by = new Map(L.map(x => [x.i.id, x])), head = `<section class="band"><h2>ממצאים</h2>`;
+    if (!allF && !Object.values(F0).some(Boolean)) return `${head}<p style="margin:12px 0 0;max-width:62ch">הדברים החשובים שמצאנו על המשפחה, עם המקור לכל אחד.</p>${status()}
+    ${KEY.map(([t, R]) => `<h3 class="kt">${E(t)}</h3><div class="ks">${R.map(([id, n, x]) => { const f = by.get(id); if (!f) return ''; return `<article class="k"><h4>${E(n)}</h4><p>${E(x)}</p>${f.i.level && f.i.level !== 'כתוב במקור' ? `<small>${E(f.i.level)}</small>` : ''}<details class="full"><summary>הצילום והמקור</summary>${findCard(f)}</details></article>`; }).join('')}</div>`).join('')}
+    <h3 class="kt">מה עוד פתוח</h3><ul class="pl">${OPEN.map(x => `<li>${E(x)}</li>`).join('')}</ul>
+    <div class="row" style="margin-top:30px"><button type="button" class="pri" data-all="1">כל ${L.length} הממצאים, עם חיפוש</button><a class="btn" href="#way">איך הגענו לזה</a></div></section>`;
+    const ps = all().filter(p => L.some(x => x.who.includes(p.id))), bs = [...new Set(L.flatMap(x => x.books))].sort((a, b) => a.localeCompare(b, 'he')), ks = KINDS.filter(k => L.some(x => x.kind === k)), R = L.filter(found);
     const sel = (id, t, first, O) => `<label>${t}<select id="${id}" data-f="${id.slice(2)}"><option value="">${first}</option>${O.map(([v, n]) => `<option value="${E(v)}" ${F0[id.slice(2)] === v ? 'selected' : ''}>${E(n)}</option>`).join('')}</select></label>`;
-    return `<section class="band"><div class="row between"><h2>ממצאים</h2>${addBtn('link', 'הוספת קישור')}</div><p style="margin:12px 0 20px;max-width:62ch">שטרות, מצבות, מכתבים, עדויות ומחקרים על המשפחה. ליד כל ממצא כתוב כמה הוא בטוח, איך הגענו אליו, ואיפה המקור.</p>${status()}
+    return `${head}<div class="row" style="margin:14px 0 20px"><button type="button" data-all="">חזרה לממצאים החשובים</button>${addBtn('link', 'הוספת קישור')}</div>${status()}
     <div class="filt"><label>חיפוש<input id="f-q" data-f="q" type="search" value="${E(F0.q)}" placeholder="שם, מקום או מילה"></label>${sel('f-p', 'דמות', 'כל הדמויות', ps.map(p => [p.id, title(p)]))}${sel('f-b', 'ספר או אתר', 'כל המקורות', bs.map(b => [b, b]))}${sel('f-k', 'סוג', 'כל הסוגים', ks.map(k => [k, k]))}</div>
-    <div id="fr">${results(R)}</div></section><section class="band dark"><h2 style="margin-bottom:12px">הצילומים הישנים באתר</h2><p>צילומים אמיתיים מאוסף ספריית הקונגרס. הם מראים את המקום והתקופה, ולא את בני המשפחה.</p><ul class="pl cols">${SHOTS.map(x => `<li><a href="${x[2]}" target="_blank" rel="noopener">${E(x[1])}</a></li>`).join('')}</ul></section>`;
+    <div id="fr">${results(R)}</div></section>`;
+  },
+  sources() {
+    return `<section class="band"><h2 style="margin-bottom:12px">הצילומים הישנים באתר</h2><p>צילומים אמיתיים מאוסף ספריית הקונגרס. הם מראים את המקום והתקופה, ולא את בני המשפחה.</p><ul class="pl cols">${SHOTS.map(x => `<li><a href="${x[2]}" target="_blank" rel="noopener">${E(x[1])}</a></li>`).join('')}</ul></section>`;
   },
 };
-const view = () => { const h = location.hash.slice(1).replace('sources', 'finds'); return V[h] ? h : 'home'; };
+const view = () => { const h = location.hash.slice(1); return V[h] ? h : 'home'; };
 let last = '';
 function render() {
   const v = view(), a = ['q', 'f-q'].includes(document.activeElement?.id) ? document.activeElement : null, aid = a?.id, typed = a?.value, pos = a?.selectionStart, sc = $('.tree')?.scrollLeft;
-  $('#nav').innerHTML = NAV.map(([k, n]) => `<a href="#${k}" ${k === v ? 'aria-current="page"' : ''}>${n}</a>`).join('');
-  $('#main').innerHTML = V[v]();
+  $('#nav').innerHTML = NAV.map(([k, n]) => `<a href="#${k}" ${k === v || (v === 'way' && k === 'finds') ? 'aria-current="page"' : ''}>${n}</a>`).join('');
+  $('#main').innerHTML = V[v](); wires();
   const n = aid && document.getElementById(aid); if (n) { n.value = typed; n.focus(); n.setSelectionRange(pos, pos); }
   const T = $('.tree'); if (T) { const k = v + house + fam.length; if (k === last && sc != null) T.scrollLeft = sc; else { const c = T.querySelector('[data-p]')?.getBoundingClientRect(), t = T.getBoundingClientRect(); if (c) T.scrollLeft += c.left + c.width / 2 - t.left - t.width / 2; } last = k; }
 }
@@ -153,7 +185,7 @@ function openPerson(id) {
   ${(n => n ? `<p style="margin-top:16px"><button type="button" class="pri" data-docs="${E(id)}">${n === 1 ? 'ממצא אחד: מסמכים ומקורות' : n + ' ממצאים: מסמכים ומקורות'}</button></p>` : '')(findings().filter(x => x.who.includes(id)).length)}
   ${st.length ? `<section><h3>סיפורים</h3>${st.map(s => storyHTML(s, 0)).join('')}</section>` : ''}${ph.length ? `<section><h3>תמונות</h3>${photos(ph)}</section>` : ''}
   ${links.length ? `<section><h3>ספרים ואתרים</h3><ul class="pl">${links.map(linkLi).join('')}</ul></section>` : ''}
-  ${gaps(p).length ? `<section><h3>עוד לא ידוע</h3><ul class="pl">${gaps(p).map(g => `<li>${E(g)}</li>`).join('')}</ul></section>` : ''}
+  ${gaps(p).length ? `<details class="full"><summary>מה עוד לא ידוע</summary><ul class="pl" style="padding-bottom:12px">${gaps(p).map(g => `<li>${E(g)}</li>`).join('')}</ul></details>` : ''}
   <section class="row">${addBtn('story', 'הוספת סיפור', id)}${addBtn('photo', 'הוספת תמונה', id)}${canAdd && !p.living && !p.bridge ? `<button type="button" data-add="photo" data-for="${E(id)}" data-grave>תמונת הקבר</button>` : ''}${addBtn('link', 'הוספת קישור', id)}${p.name && !p.living ? `<button type="button" data-look="${E(p.name)}">חיפוש מידע</button>` : ''}${!hist && canEdit ? `<button type="button" data-add="person" data-edit="${E(id)}">עריכה</button><button type="button" data-add="person" data-child="${E(id)}">הוספת ילד או ילדה</button>${p.bridge || (get(p.father) && get(p.mother)) ? '' : `<button type="button" data-add="person" data-of="${E(id)}">הוספת אבא או אמא</button>`}` : ''}</section></div></div>`;
   if (!$('#dlg').open) $('#dlg').showModal(); $('#dlg').scrollTop = 0;
 }
@@ -227,8 +259,9 @@ document.addEventListener('click', async e => {
   if (d.stop) { stop = Math.max(0, Math.min(TOUR.length - 1, +d.stop)); return render(); }
   if (d.look) { q = d.look; answer = null; $('#dlg').close(); if (view() === 'search') render(); else location.hash = 'search'; return scrollTo(0, 0); }
   if ('ai' in d) return research();
-  if ('clear' in d) { F0.q = F0.p = F0.b = F0.k = ''; return render(); }
-  if (d.docs) { Object.assign(F0, { q: '', b: '', k: '', p: d.docs }); $('#dlg').close(); if (view() === 'finds') render(); else location.hash = 'finds'; return scrollTo(0, 0); }
+  if ('all' in d) { allF = !!d.all; F0.q = F0.p = F0.b = F0.k = ''; render(); return scrollTo(0, 0); }
+  if ('clear' in d) { F0.q = F0.p = F0.b = F0.k = ''; allF = true; return render(); }
+  if (d.docs) { allF = true; Object.assign(F0, { q: '', b: '', k: '', p: d.docs }); $('#dlg').close(); if (view() === 'finds') render(); else location.hash = 'finds'; return scrollTo(0, 0); }
   if (d.add === 'finding') { b.disabled = true; try { await db.doc('items/i' + uid()).set({ type: 'finding', person: '', title: answer.q, text: answer.text, links: answer.sources.map(s => ({ t: s.title || s.url, u: s.url })), at: Date.now() }); toast('נשמר בממצאים'); } catch { b.disabled = false; toast('לא נשמר. נסו שוב.'); } return; }
   if (d.add) return openForm(d.add, { id: d.for, edit: d.edit, child: d.child, of: d.of, tree: d.tree, grave: 'grave' in d });
   if (d.del || d.delp) { if (!sure(b)) return; try { await db.doc((d.del ? 'items/' + d.del : 'people/' + d.delp)).delete(); toast('נמחק'); $('#dlg').close(); } catch { toast('לא נמחק. נסו שוב.'); } }
@@ -236,11 +269,12 @@ document.addEventListener('click', async e => {
 document.addEventListener('submit', e => { if (e.target.id === 'sf') { e.preventDefault(); q = $('#q').value; answer = null; if (view() === 'search') render(); else location.hash = 'search'; } if (e.target.id === 'ff') save(e); });
 $('#dlg').addEventListener('close', () => { form = person = null; });
 $('#dlg').addEventListener('cancel', e => { if (form && [...$('#ff').querySelectorAll('textarea,input')].some(i => i.value !== i.defaultValue && i.type !== 'checkbox') && !form.warn) { e.preventDefault(); form.warn = 1; $('#ferr').textContent = 'יש שינויים שלא נשמרו. לחיצה נוספת על Esc תסגור.'; } });
-['input', 'change'].forEach(t => document.addEventListener(t, e => { const f = e.target.dataset?.f; if (f && $('#fr')) { F0[f] = e.target.value; refind(); } }));
+['input', 'change'].forEach(t => document.addEventListener(t, e => { const f = e.target.dataset?.f; if (f && $('#fr')) { F0[f] = e.target.value; allF = true; refind(); } }));
 document.addEventListener('toggle', e => { const w = e.target.dataset?.who; if (w) openS[e.target.open ? 'add' : 'delete'](w); }, true);
 addEventListener('hashchange', () => { if ($('#dlg').open && !form) $('#dlg').close(); render(); scrollTo(0, 0); });
 let W0 = innerWidth; addEventListener('resize', () => { if (innerWidth !== W0) { W0 = innerWidth; clearTimeout(render.t); render.t = setTimeout(render, 150); } });
 if (typeof SNAP !== 'undefined') { fam = [...SNAP.people].sort(ord); items = [...SNAP.items].sort((a, b) => (b.at || 0) - (a.at || 0)); }
+document.fonts?.ready.then(wires);
 const vals = () => form && $('#ff') ? Object.fromEntries([...$('#ff').elements].filter(x => x.name && x.type !== 'file').map(x => [x.name, x.type === 'checkbox' ? x.checked : x.value])) : null;
 const start = d => { if (d && d.house) ({ q, answer } = d); if (d?.form) start.f = d; render(); if (d?.person) openPerson(d.person); };
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ house, stop, q, filter, answer, person, form: form && { k: form.k, o: form.o }, vals: vals() }));
