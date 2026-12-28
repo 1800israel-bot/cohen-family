@@ -34,7 +34,7 @@ const yr = p => {
   return B && D ? `${B} – ${D}` : B ? `${p.g === 'f' ? 'נולדה' : 'נולד'} ${B}` : D ? `${p.g === 'f' ? 'נפטרה' : 'נפטר'} ${D}` : '';
 };
 const childOf = p => { const a = get(p.father), m = get(p.mother), n = [a, m].filter(x => x && x.name).map(sh); return n.length ? `${p.g === 'f' ? 'בת' : 'בן'} ${n.join(' ו')}` : ''; };
-const leaf = (p, x) => `<button type="button" class="n ${p.name ? '' : 'gap'}" data-p="${E(p.id)}">${photo(p) ? `<img src="${photo(p)}" alt="">` : ''}<b>${E(p.name ? title(p) : 'השם לא ידוע')}</b>${x ? `<span>${E(x)}</span>` : ''}${bless(p) || yr(p) ? `<small>${E(bless(p) || yr(p))}</small>` : ''}</button>`;
+const leaf = (p, x) => `<button type="button" class="n ${p.name ? '' : 'gap'}" data-p="${E(p.id)}">${photo(p) ? `<img src="${photo(p)}" alt="">` : ''}<b>${E(p.name ? title(p) : 'השם לא ידוע')}</b>${x || SUB[p.id] ? `<span>${E(x || SUB[p.id])}</span>` : ''}${bless(p) || yr(p) ? `<small>${E((bless(p) || yr(p)) + (/מסתבר/.test(p.death || '') ? ', מסתבר' : ''))}</small>` : ''}</button>`;
 function line(L, target) {
   const up = p => [get(p.father), get(p.mother)].filter(x => x && L.includes(x)), len = (p, n = 0) => n > 30 ? n : Math.max(n, ...up(p).map(x => len(x, n + 1)));
   const path = [target]; while (up(path[0]).length && path.length < 40) path.unshift(up(path[0]).sort((a, b) => len(b) - len(a))[0]);
