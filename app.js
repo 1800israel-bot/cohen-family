@@ -96,7 +96,7 @@ const stories = () => [...items.filter(i => i.type === 'story' && get(i.person))
 // צילום הדף המקורי, ומתחתיו קישור לספר עצמו
 const how = w => w ? `<p class="how"><b>איך הגענו לזה:</b> ${E(w)}</p>` : '';
 const scans = s => (Array.isArray(s.imgs) ? s.imgs : []).filter(x => /^q-[\w-]+$/.test(x?.f)).map(x => `<figure class="scan"><div tabindex="0" ${x.w ? 'class="w"' : ''} role="group" aria-label="${E(x.c)}"><img loading="lazy" src="img/${x.f}.png" alt="צילום של המקור: ${E(x.c)}"></div><figcaption>${E(x.c)}</figcaption></figure>`).join('') + (safe(s.url) ? `<p><a href="${E(s.url)}" target="_blank" rel="noopener">למקור עצמו</a></p>` : '');
-const storyHTML = (s, link = 1) => `<article class="item"><h3>${E(s.t)}</h3><p style="white-space:pre-wrap">${E(s.x)}</p>${scans(s)}<small>${E(s.src)}</small> ${link ? `<button type="button" class="del" data-p="${E(s.p.id)}">${E(title(s.p))}</button>` : ''} ${delBtn(s.id)}</article>`;
+const storyHTML = (s, link = 1) => `<article class="item"><h3>${E(s.t)}</h3><p style="white-space:pre-wrap">${E(s.x)}</p>${scans(s)}<small>${E(s.src)}</small> ${link ? `<button type="button" class="del" data-p="${E(s.p.id)}">${E(title(s.p))}</button>` : ''} ${s.id ? `<button type="button" class="del" data-sug="${E(s.id)}">הצעת תיקון</button>` : ''} ${delBtn(s.id)}</article>`;
 const delBtn = id => id && canEdit ? `<button type="button" class="del" data-del="${E(id)}">מחיקה</button>` : '';
 const photos = L => `<div class="gal">${L.filter(f => /^[\w-]+$/.test(f.asset)).map(f => `<figure><img loading="lazy" src="/_blob/${f.asset}" alt="${E(f.caption || 'תמונה')}"><figcaption>${E(f.caption)} ${delBtn(f.id)}</figcaption></figure>`).join('')}</div>`;
 const linkLi = l => safe(l[1]) ? `<li><a href="${E(l[1])}" target="_blank" rel="noopener">${E(l[0])}</a> <span class="tag un">${E(l[2])}</span></li>` : '';
@@ -118,7 +118,7 @@ const findings = () => {
 const found = x => (!F0.p || x.who.includes(F0.p)) && (!F0.b || x.books.includes(F0.b)) && (!F0.k || x.kind === F0.k) && flat(F0.q).split(/\s+/).filter(Boolean).every(w => flat([x.i.title, x.i.text, x.i.full, x.i.by, x.i.date, ...x.books, ...x.who.map(p => title(get(p)))].join(' ')).includes(w));
 const findCard = (x, way) => {
   const i = x.i, u = [...(safe(i.url) ? [[i.type === 'doc' ? i.book : i.type === 'link' ? 'פתיחת המקור' : book(i.url, 'למקור'), i.url]] : []), ...(i.links || []).map(l => [l.t, l.u])];
-  return `<article class="item find"><h3>${E(i.title)}</h3><div class="meta"><span class="tag">${E(x.kind)}</span>${i.level ? `<span class="tag ${i.level === 'כתוב במקור' ? '' : 'un'}">${E(i.level)}</span>` : ''}${i.date ? `<small>${E(i.date)}</small>` : ''}</div>${i.text ? `<p class="ans">${E(i.text)}</p>` : ''}${scans({ imgs: i.imgs })}${way ? how(HOW[i.id]) : ''}${i.full ? `<details class="full"><summary>הנוסח המלא</summary><p class="ans">${E(i.full)}</p></details>` : ''}${u.length ? '<p class="srcs">מקור: ' : ''}${u.map(([t, h]) => safe(h) ? `<a href="${E(h)}" target="_blank" rel="noopener">${E(t)}</a>` : '').join(' · ')}${u.length ? '</p>' : ''}<div class="meta">${x.who.map(p => `<button type="button" class="del" data-p="${E(p)}">${E(title(get(p)))}</button>`).join('')}${delBtn(i.id)}</div></article>`;
+  return `<article class="item find"><h3>${E(i.title)}</h3><div class="meta"><span class="tag">${E(x.kind)}</span>${i.level ? `<span class="tag ${i.level === 'כתוב במקור' ? '' : 'un'}">${E(i.level)}</span>` : ''}${i.date ? `<small>${E(i.date)}</small>` : ''}</div>${i.text ? `<p class="ans">${E(i.text)}</p>` : ''}${scans({ imgs: i.imgs })}${way ? how(HOW[i.id]) : ''}${i.full ? `<details class="full"><summary>הנוסח המלא</summary><p class="ans">${E(i.full)}</p></details>` : ''}${u.length ? '<p class="srcs">מקור: ' : ''}${u.map(([t, h]) => safe(h) ? `<a href="${E(h)}" target="_blank" rel="noopener">${E(t)}</a>` : '').join(' · ')}${u.length ? '</p>' : ''}<div class="meta">${x.who.map(p => `<button type="button" class="del" data-p="${E(p)}">${E(title(get(p)))}</button>`).join('')}<button type="button" class="del" data-sug="${E(i.id)}">הצעת תיקון</button>${delBtn(i.id)}</div></article>`;
 };
 const results = R => `<p class="soft" role="status">${R.length === 1 ? 'ממצא אחד' : R.length + ' ממצאים'}${Object.values(F0).some(Boolean) ? ' <button type="button" class="del" data-clear>ניקוי הסינון</button>' : ''}</p>` + (R.map(x => `<details class="full"><summary><span>${E(x.i.title)}${x.i.level && x.i.level !== 'כתוב במקור' ? ` <small>${E(x.i.level)}</small>` : ''}</span></summary>${findCard(x)}</details>`).join('') || (ready ? '<p class="soft">אין ממצאים לחיפוש הזה.</p>' : ''));
 const refind = () => { $('#fr').innerHTML = results(findings().filter(found)); };
@@ -131,7 +131,7 @@ const V = {
     <div class="row">${house === 'fam' ? addBtn('person', 'הוספת אדם') : ''}</div>
     ${house === 'fam' ? status() + (fam.length ? '<p class="key">כל מסגרת היא זוג אחד. הקו יורד מההורים אל הילד שלהם. <span class="dash"></span> קו מקווקו: לפי המסורת במשפחה, בלי מסמך. לחיצה על שם פותחת את כל מה שידוע.</p>' + tree(fam.filter(inMain)) + '' + (fam.some(p => p.loose) ? `<p class="soft" style="margin:22px 0 10px">קשורים למשפחה, והמקום המדויק באילן להשלמה:</p><div class="row loose">${fam.filter(p => p.loose).map(p => `<div class="box">${leaf(p, childOf(p))}</div>`).join('')}</div>` : '') : ready && !db && !fam.length ? '' : `<p class="note">${ready ? 'האילן עוד ריק. התחילו מהוספת אדם.' : 'טוען את האילן…'}</p>`) : `<p class="soft" style="margin-top:14px">${E(h.sub)}. משפחה היסטורית מהמסמך. טרם נמצא קשר מתועד אל המשפחה שלנו.</p>${tree(L)}`}</section>
     ${era()}
-    <section class="band cloth"><img class="old" src="img/kotel.jpg" alt=""><div class="st"><div><h2>מרומשישוק לירושלים</h2><p style="margin-top:14px">חמש תחנות במסע המשפחה, כמו שאבא סיפר.</p><a class="btn pri" href="#tour">יוצאים למסע</a></div><div><h2>הממצאים</h2><p style="margin-top:14px">מצבות, מפקדים, שטרות וספרים שבהם המשפחה כתובה.</p><a class="btn" href="#finds">לממצאים</a></div></div></section>`;
+    <section class="band cloth"><img class="old" src="img/kotel.jpg" alt=""><div class="st"><div><h2>מרומשישוק לירושלים</h2><p style="margin-top:14px">חמש תחנות במסע המשפחה, כמו שסיפר מוטקה, הרב מרדכי כהן, בנו של סבא יוסי.</p><a class="btn pri" href="#tour">יוצאים למסע</a></div><div><h2>הממצאים</h2><p style="margin-top:14px">מצבות, מפקדים, שטרות וספרים שבהם המשפחה כתובה.</p><a class="btn" href="#finds">לממצאים</a></div></div></section>`;
   },
   mendel() {
     const L = fam.filter(inMendel);
@@ -181,7 +181,7 @@ const V = {
     <div id="fr">${results(R)}</div></section>`;
   },
   listen() {
-    return `<section class="band"><h2>להאזנה</h2><p style="margin:12px 0 0;max-width:62ch">אבא מספר בקולו על המשפחה, פרק אחרי פרק. לחיצה על שורה ברשימה קופצת לאותו מקום בהקלטה.</p>
+    return `<section class="band"><h2>להאזנה</h2><p style="margin:12px 0 0;max-width:62ch">מוטקה, הרב מרדכי כהן, בנו של סבא יוסי, מספר בקולו על המשפחה, פרק אחרי פרק. לחיצה על שורה ברשימה קופצת לאותו מקום בהקלטה.</p>
     ${EPIS.map((e, i) => `<article class="ep"><h3>${E(e.t)}</h3><p class="soft">${E(e.by)}, ${E(e.d)}</p><p>${E(e.x)}</p><audio controls preload="none" src="audio/${e.f}.mp3" aria-label="${E(e.t)}"></audio><ol>${e.m.map(([s, n]) => `<li><button type="button" data-ep="${i}" data-sec="${s}"><span>${mmss(s)}</span>${E(n)}</button></li>`).join('')}</ol>${e.n ? `<p class="note">${E(e.n)}</p>` : ''}</article>`).join('')}</section>`;
   },
   sources() {
@@ -215,7 +215,7 @@ function openPerson(id) {
   ${st.length ? `<section><h3>סיפורים</h3>${st.map(s => storyHTML(s, 0)).join('')}</section>` : ''}${ph.length ? `<section><h3>תמונות</h3>${photos(ph)}</section>` : ''}
   ${links.length ? `<section><h3>ספרים ואתרים</h3><ul class="pl">${links.map(linkLi).join('')}</ul></section>` : ''}
   ${gaps(p).length ? `<details class="full"><summary>מה עוד לא ידוע</summary><ul class="pl" style="padding-bottom:12px">${gaps(p).map(g => `<li>${E(g)}</li>`).join('')}</ul></details>` : ''}
-  <section class="row">${addBtn('story', 'הוספת סיפור', id)}${addBtn('photo', 'הוספת תמונה', id)}${canAdd && !p.living && !p.bridge ? `<button type="button" data-add="photo" data-for="${E(id)}" data-grave>תמונת הקבר</button>` : ''}${addBtn('link', 'הוספת קישור', id)}${p.name && !p.living ? `<button type="button" data-look="${E(p.name)}">חיפוש מידע</button>` : ''}${!hist && canEdit ? `<button type="button" data-add="person" data-edit="${E(id)}">עריכה</button><button type="button" data-add="person" data-child="${E(id)}">הוספת ילד או ילדה</button>${p.bridge || (get(p.father) && get(p.mother)) ? '' : `<button type="button" data-add="person" data-of="${E(id)}">הוספת אבא או אמא</button>`}` : ''}</section></div></div>`;
+  <section class="row"><button type="button" data-sug="${E(id)}">הצעת תיקון או תוספת</button>${addBtn('story', 'הוספת סיפור', id)}${addBtn('photo', 'הוספת תמונה', id)}${canAdd && !p.living && !p.bridge ? `<button type="button" data-add="photo" data-for="${E(id)}" data-grave>תמונת הקבר</button>` : ''}${addBtn('link', 'הוספת קישור', id)}${p.name && !p.living ? `<button type="button" data-look="${E(p.name)}">חיפוש מידע</button>` : ''}${!hist && canEdit ? `<button type="button" data-add="person" data-edit="${E(id)}">עריכה</button><button type="button" data-add="person" data-child="${E(id)}">הוספת ילד או ילדה</button>${p.bridge || (get(p.father) && get(p.mother)) ? '' : `<button type="button" data-add="person" data-of="${E(id)}">הוספת אבא או אמא</button>`}` : ''}</section></div></div>`;
   if (!$('#dlg').open) $('#dlg').showModal(); $('#dlg').scrollTop = 0;
 }
 const opt = (L, v, none) => (none ? `<option value="">${none}</option>` : '') + L.map(p => `<option value="${E(p.id)}" ${p.id === v ? 'selected' : ''}>${E(title(p))}</option>`).join('');
@@ -238,6 +238,18 @@ function openForm(k, o = {}, vals) {
   if (vals) for (const [n, v] of Object.entries(vals)) { const e = $('#f-' + n); if (e && e.type !== 'file') e.type === 'checkbox' ? e.checked = v : e.value = v; }
   if (!$('#dlg').open) $('#dlg').showModal();
 }
+// הצעות תיקון: האתר הציבורי בלי שרת, לכן ההצעה נשלחת כהודעת וואטסאפ. מספר ריק = השולח בוחר למי
+const SUG_TO = '';
+const KINDS_S = ['תיקון טעות', 'תוספת מידע', 'עדכון', 'תמונה או מסמך', 'בקשה למחיקה'];
+function openSug(about = '', ref = '') {
+  form = { sug: 1 }; person = null; let by = ''; try { by = localStorage.by || ''; } catch {}
+  $('#dlg').innerHTML = `${X}<form id="sugf" data-ref="${E(ref)}"><h2 id="dlgT">הצעת תיקון או תוספת</h2><p class="soft">ראיתם טעות? יש לכם מידע, סיפור או תמונה? כתבו כאן. ההצעה תיפתח כהודעת וואטסאפ מוכנה${SUG_TO ? '' : ', ואתם שולחים אותה למי שהעביר לכם את האתר'}. האתר מתעדכן אחרי בדיקה.</p>
+  <div class="two"><label>סוג ההצעה<select id="f-kind" name="kind">${KINDS_S.map(k => `<option>${k}</option>`).join('')}</select></label>${F('about', 'על מי או על מה', about, 'required')}</div>
+  <label>מה לשנות או להוסיף<textarea id="f-text" name="text" required style="min-height:150px"></textarea></label>${F('src', 'מאיפה ידוע (לא חובה)')}${F('by', 'השם שלכם', by, 'required autocomplete="name"')}
+  <p class="soft">תמונה או מסמך: צרפו בוואטסאפ, אחרי ההודעה.</p><div class="row"><button class="pri">שליחה בוואטסאפ</button><button type="button" data-sugcopy>העתקת ההודעה</button></div><p id="ferr" role="alert"></p></form>`;
+  if (!$('#dlg').open) $('#dlg').showModal(); $('#dlg').scrollTop = 0; (about ? $('#f-text') : $('#f-about')).focus();
+}
+const sugText = f => { const d = Object.fromEntries(new FormData(f)); try { localStorage.by = d.by; } catch {} return [`*הצעה לאתר שושלת כהן: ${d.kind}*`, `על: ${d.about.trim()}`, d.text.trim(), d.src.trim() && `מקור: ${d.src.trim()}`, `מאת: ${d.by.trim()}`, f.dataset.ref && `(${f.dataset.ref})`].filter(Boolean).join('\n\n'); };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 async function shrink(f) {
   const i = await createImageBitmap(f, { imageOrientation: 'from-image' }).catch(() => { throw Error('הדפדפן לא קורא את סוג התמונה הזה. נסו JPG או PNG.'); });
@@ -282,6 +294,8 @@ const sure = b => { if (b.dataset.sure) return true; b.dataset.sure = 1; b.textC
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (e.target === $('#dlg') && !form) return $('#dlg').close(); if (!b) return; const d = b.dataset;
   if ('close' in d) return $('#dlg').close();
+  if ('sug' in d) { const p = get(d.sug), i = !p && items.find(x => x.id === d.sug); return openSug(p ? title(p) : i ? i.title : '', d.sug); }
+  if ('sugcopy' in d) { const f = $('#sugf'); if (!f.reportValidity()) return; try { await navigator.clipboard.writeText(sugText(f)); toast('ההודעה הועתקה'); } catch { $('#ferr').innerHTML = `<span style="white-space:pre-wrap;user-select:all">${E(sugText(f))}</span>`; } return; }
   if (d.p) return openPerson(d.p);
   if (d.sec) { const A = document.querySelectorAll('.ep audio'), x = A[+d.ep], go = () => { x.currentTime = +d.sec; }; x.readyState ? go() : x.addEventListener('loadedmetadata', go, { once: true }); return void x.play().catch(() => {}); }
   if (d.house) { house = d.house; return render(); }
@@ -296,7 +310,7 @@ document.addEventListener('click', async e => {
   if (d.add) return openForm(d.add, { id: d.for, edit: d.edit, child: d.child, of: d.of, tree: d.tree, grave: 'grave' in d });
   if (d.del || d.delp) { if (!sure(b)) return; try { await db.doc((d.del ? 'items/' + d.del : 'people/' + d.delp)).delete(); toast('נמחק'); $('#dlg').close(); } catch { toast('לא נמחק. נסו שוב.'); } }
 });
-document.addEventListener('submit', e => { if (e.target.id === 'sf') { e.preventDefault(); q = $('#q').value; answer = null; if (view() === 'search') render(); else location.hash = 'search'; } if (e.target.id === 'ff') save(e); });
+document.addEventListener('submit', e => { if (e.target.id === 'sf') { e.preventDefault(); q = $('#q').value; answer = null; if (view() === 'search') render(); else location.hash = 'search'; } if (e.target.id === 'ff') save(e); if (e.target.id === 'sugf') { e.preventDefault(); const m = sugText(e.target); if (!window.open('https://wa.me/' + SUG_TO + '?text=' + encodeURIComponent(m), '_blank')) $('#ferr').textContent = 'וואטסאפ לא נפתח. אפשר ללחוץ על ״העתקת ההודעה״ ולשלוח לבד.'; } });
 $('#dlg').addEventListener('close', () => { form = person = null; });
 $('#dlg').addEventListener('cancel', e => { if (form && [...$('#ff').querySelectorAll('textarea,input')].some(i => i.value !== i.defaultValue && i.type !== 'checkbox') && !form.warn) { e.preventDefault(); form.warn = 1; $('#ferr').textContent = 'יש שינויים שלא נשמרו. לחיצה נוספת על Esc תסגור.'; } });
 ['input', 'change'].forEach(t => document.addEventListener(t, e => { const f = e.target.dataset?.f; if (f && $('#fr')) { F0[f] = e.target.value; allF = true; refind(); } }));
