@@ -238,8 +238,8 @@ function openForm(k, o = {}, vals) {
   if (vals) for (const [n, v] of Object.entries(vals)) { const e = $('#f-' + n); if (e && e.type !== 'file') e.type === 'checkbox' ? e.checked = v : e.value = v; }
   if (!$('#dlg').open) $('#dlg').showModal();
 }
-// הצעות תיקון: האתר הציבורי בלי שרת, לכן ההצעה נשלחת כהודעת וואטסאפ. מספר ריק = השולח בוחר למי
-const SUG_TO = '';
+// הצעות תיקון: האתר הציבורי בלי שרת, לכן ההצעה נשלחת כהודעת וואטסאפ למספר הזה
+const SUG_TO = '972544834472';
 const KINDS_S = ['תיקון טעות', 'תוספת מידע', 'עדכון', 'תמונה או מסמך', 'בקשה למחיקה'];
 function openSug(about = '', ref = '') {
   form = { sug: 1 }; person = null; let by = ''; try { by = localStorage.by || ''; } catch {}
