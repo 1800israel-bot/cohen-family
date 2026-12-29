@@ -193,7 +193,7 @@ const view = () => { const h = location.hash.slice(1); return V[h] ? h : 'home';
 let last = '';
 function render() {
   const v = view(), a = ['q', 'f-q'].includes(document.activeElement?.id) ? document.activeElement : null, aid = a?.id, typed = a?.value, pos = a?.selectionStart, sc = $('.tree')?.scrollLeft;
-  $('#nav').innerHTML = NAV.map(([k, n]) => `<a href="#${k}" ${k === v || (v === 'way' && k === 'finds') ? 'aria-current="page"' : ''}>${n}</a>`).join('');
+  $('#nav').innerHTML = NAV.map(([k, n]) => `<a href="#${k}" ${k === v || (v === 'way' && k === 'finds') ? 'aria-current="page"' : ''}>${n}</a>`).join('') + `<a href="https://1800israel-bot.github.io/cohen-family/books/">הספרים</a>`;
   if (v === 'listen' && $('.ep')) return; // לא לעצור הקלטה שמתנגנת כשהנתונים מתעדכנים
   $('#main').innerHTML = V[v](); wires();
   const n = aid && document.getElementById(aid); if (n) { n.value = typed; n.focus(); n.setSelectionRange(pos, pos); }
