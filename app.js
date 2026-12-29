@@ -125,12 +125,12 @@ const results = R => `<p class="soft" role="status">${R.length === 1 ? 'ממצא
 const refind = () => { $('#fr').innerHTML = results(findings().filter(found)); };
 const era = () => `<section class="band dark"><h2>אנשי ירושלים של פעם</h2><p class="soft" style="margin:10px 0 24px;max-width:62ch">אנשים שחיו בארץ באותם ימים. אלה לא בני המשפחה. רוב הצילומים הם מהפרסומים של פנחס גרייבסקי, שהוציא גם את החוברת על רבי אברהם יעקב.</p><div class="era">${ERA.map(([f, n, t, w]) => `<figure class="${w ? 'w' : ''}"><img class="old" loading="lazy" src="img/${f}.jpg" alt="${E(n)}"><figcaption><b>${E(n)}</b><small>${E(t)}</small></figcaption></figure>`).join('')}</div></section>`;
 // כל הקישורים שבאתר, פעם אחת כל כתובת, לפי האתר שבו הם נמצאים
-const SITES = [[/cohen-family\/books/, 'הספרים של המשפחה'], [/hebrewbooks\.org/, 'HebrewBooks: ספרים סרוקים'], [/benyehuda\.org/, 'פרויקט בן יהודה'], [/archive\.org/, 'Internet Archive'], [/books\.google/, 'Google Books'], [/geni\.com/, 'Geni: אילנות יוחסין'], [/cityofdavid|billiongraves|gravez|litvaksig|jewishgen|jgarchive|montefiore/i, 'קברים, מפקדים ומאגרי יוחסין'], [/chabadlibrary\.org/, 'ספריית חב״ד'], [/tidhar/, 'אנציקלופדיה תדהר'], [/wikipedia|wikisource|wikimedia/, 'ויקיפדיה וויקיטקסט'], [/loc\.gov/, 'ספריית הקונגרס']];
+const SITES = [[/cohen-family\//, 'הספרים והקבצים של המשפחה'], [/hebrewbooks\.org/, 'HebrewBooks: ספרים סרוקים'], [/benyehuda\.org/, 'פרויקט בן יהודה'], [/archive\.org/, 'Internet Archive'], [/books\.google/, 'Google Books'], [/geni\.com/, 'Geni: אילנות יוחסין'], [/cityofdavid|google\.com\/maps|billiongraves|gravez|litvaksig|jewishgen|jgarchive|montefiore/i, 'קברים, מפקדים ומאגרי יוחסין'], [/chabadlibrary\.org/, 'ספריית חב״ד'], [/tidhar/, 'אנציקלופדיה תדהר'], [/wikipedia|wikisource|wikimedia/, 'ויקיפדיה וויקיטקסט'], [/loc\.gov/, 'ספריית הקונגרס']];
 const allLinks = () => {
   const M = new Map(), add = (t, u, w) => { if (!safe(u)) return; const k = u.replace(/\/$/, ''), o = M.get(k) || { t, u, w: new Set() }; if (w && get(w)) o.w.add(w); M.set(k, o); };
   add('הספרים ״כהן שלו היה״ ו״שבט יהודה״', 'https://1800israel-bot.github.io/cohen-family/books/', 'gra1');
   all().forEach(p => (p.links || []).forEach(l => Array.isArray(l) ? add(l[0], l[1], p.id) : add(l.t, l.u, p.id)));
-  items.forEach(i => { (i.links || []).forEach(l => add(l.t, l.u, i.person)); add(i.type === 'link' ? i.title : BOOKS[i.url] || (i.type === 'doc' ? i.book : i.by) || i.title, i.url, i.person); });
+  items.forEach(i => { (i.links || []).forEach(l => add(l.t, l.u, i.person)); add(i.type === 'link' ? i.title : BOOKS[i.url] || (i.type === 'doc' && i.book) || i.title, i.url, i.person); });
   const G = new Map([...SITES.map(s => [s[1], []]), ['אתרים נוספים', []]]);
   M.forEach(o => G.get((SITES.find(s => s[0].test(o.u)) || [0, 'אתרים נוספים'])[1]).push(o));
   return [...G].filter(g => g[1].length);
@@ -138,7 +138,7 @@ const allLinks = () => {
 const V = {
   links() {
     const G = allLinks(), n = G.reduce((a, g) => a + g[1].length, 0);
-    return `<section class="band"><h2>קישורים</h2><p style="margin:12px 0 18px;max-width:62ch">כל הספרים והאתרים שהמחקר נשען עליהם, במקום אחד. ליד כל קישור כתוב על מי הוא. ${n} קישורים.</p>${G.map(([t, L], i) => `<details class="full" ${i ? '' : 'open'}><summary>${E(t)} <small>${L.length}</small></summary><ul class="pl">${L.map(o => `<li><a href="${E(o.u)}" target="_blank" rel="noopener">${E(o.t)}</a> ${[...o.w].map(p => `<button type="button" class="del" data-p="${E(p)}">${E(title(get(p)))}</button>`).join('')}</li>`).join('')}</ul></details>`).join('')}</section>`;
+    return `<section class="band"><h2>קישורים</h2><p style="margin:12px 0 18px;max-width:62ch">כל הספרים והאתרים שהמחקר נשען עליהם, במקום אחד. לחיצה על שם פותחת את הדף שלו. ${n} קישורים.</p>${G.map(([t, L], i) => `<details class="full" ${i ? '' : 'open'}><summary>${E(t)} <small>${L.length}</small></summary><ul class="pl">${L.map(o => `<li><a href="${E(o.u)}" target="_blank" rel="noopener">${E(o.t)}</a> ${[...o.w].map(p => `<button type="button" class="del" data-p="${E(p)}">${E(title(get(p)))}</button>`).join('')}</li>`).join('')}</ul></details>`).join('')}</section>`;
   },
   home() {
     const L = house === 'fam' ? fam : HIST.filter(p => p.house === house), h = HOUSES.find(x => x.id === house);
