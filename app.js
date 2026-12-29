@@ -1,6 +1,6 @@
 {
 const $ = s => document.querySelector(s), E = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const NAV = [['home', 'האילן'], ['people', 'דמויות'], ['stories', 'סיפורים ותמונות'], ['listen', 'להאזנה'], ['tour', 'המסע'], ['finds', 'ממצאים'], ['search', 'חיפוש וחקר']];
+const NAV = [['home', 'האילן'], ['people', 'דמויות'], ['stories', 'סיפורים ותמונות'], ['listen', 'להאזנה'], ['tour', 'המסע'], ['finds', 'ממצאים'], ['links', 'קישורים'], ['search', 'חיפוש וחקר']];
 const ST = { ok: ['מבוסס על מקור', ''], doc: ['מהמסמך בלבד', 'un'], mix: ['אומת חלקית', 'un'] };
 let fam = [], items = [], db = null, assets = null, sample = null, web = false, canAdd = false, canEdit = false, ready = false;
 let house = 'fam', stop = 0, q = '', form = null, person = null, answer = null, busy = false, filter = 'all', dbErr = '', allF = false;
@@ -92,11 +92,12 @@ const gaps = p => p.bridge ? ['כמה דורות חסרים כאן, ומה שמ�
 const searchBox = () => `<form class="search" id="sf" style="padding:0"><input id="q" type="search" value="${E(q)}" placeholder="שם, מקום או מילה מסיפור" aria-label="חיפוש דמות"><button class="pri">חיפוש</button></form>`;
 const addBtn = (k, t, id = '') => canAdd && (k !== 'person' || canEdit) ? `<button type="button" data-add="${k}" data-for="${E(id)}">${t}</button>` : '';
 const status = () => dbErr ? `<p class="note">${E(dbErr)}</p>` : ready && !db && !fam.length ? '<p class="note">כדי לראות את עץ המשפחה ולהוסיף אליו צריך להתחבר לחשבון קלוד, עם הרשאה מבעל האתר.</p>' : '';
-const stories = () => [...items.filter(i => i.type === 'story' && get(i.person)).map(i => ({ p: get(i.person), t: i.title, x: i.text, src: i.by ? (i.by[0] === '״' ? 'מקור: ' : 'סיפר/ה: ') + i.by : '', id: i.id, imgs: i.imgs, url: i.url, way: HOW[i.id] })), ...HIST.flatMap(p => (p.stories || []).map(s => ({ p, t: s[0], x: s[1], src: 'מקור: ' + s[2] })))];
+const stories = () => [...items.filter(i => i.type === 'story' && get(i.person)).map(i => ({ p: get(i.person), t: i.title, x: i.text, src: i.by ? (i.by[0] === '״' ? 'מקור: ' : 'סיפר/ה: ') + i.by : '', id: i.id, imgs: i.imgs, url: i.url, links: i.links, way: HOW[i.id] })), ...HIST.flatMap(p => (p.stories || []).map(s => ({ p, t: s[0], x: s[1], src: 'מקור: ' + s[2] })))];
 // צילום הדף המקורי, ומתחתיו קישור לספר עצמו
 const how = w => w ? `<p class="how"><b>איך הגענו לזה:</b> ${E(w)}</p>` : '';
 const scans = s => (Array.isArray(s.imgs) ? s.imgs : []).filter(x => /^q-[\w-]+$/.test(x?.f)).map(x => `<figure class="scan"><div tabindex="0" ${x.w ? 'class="w"' : ''} role="group" aria-label="${E(x.c)}"><img loading="lazy" src="img/${x.f}.png" alt="צילום של המקור: ${E(x.c)}"></div><figcaption>${E(x.c)}</figcaption></figure>`).join('') + (safe(s.url) ? `<p><a href="${E(s.url)}" target="_blank" rel="noopener">למקור עצמו</a></p>` : '');
-const storyHTML = (s, link = 1) => `<article class="item"><h3>${E(s.t)}</h3><p style="white-space:pre-wrap">${E(s.x)}</p>${scans(s)}<small>${E(s.src)}</small> ${link ? `<button type="button" class="del" data-p="${E(s.p.id)}">${E(title(s.p))}</button>` : ''} ${s.id ? `<button type="button" class="del" data-sug="${E(s.id)}">הצעת תיקון</button>` : ''} ${delBtn(s.id)}</article>`;
+const storyHTML = (s, link = 1) => `<article class="item"><h3>${E(s.t)}</h3><p style="white-space:pre-wrap">${E(s.x)}</p>${scans(s)}${srcLinks(s)}<small>${E(s.src)}</small> ${link ? `<button type="button" class="del" data-p="${E(s.p.id)}">${E(title(s.p))}</button>` : ''} ${s.id ? `<button type="button" class="del" data-sug="${E(s.id)}">הצעת תיקון</button>` : ''} ${delBtn(s.id)}</article>`;
+const srcLinks = s => { const L = (s.links || []).filter(l => safe(l.u) && l.u !== s.url); return L.length ? `<p class="srcs">קישורים: ${L.map(l => `<a href="${E(l.u)}" target="_blank" rel="noopener">${E(l.t)}</a>`).join(' · ')}</p>` : ''; };
 const delBtn = id => id && canEdit ? `<button type="button" class="del" data-del="${E(id)}">מחיקה</button>` : '';
 const photos = L => `<div class="gal">${L.filter(f => /^[\w-]+$/.test(f.asset)).map(f => `<figure><img loading="lazy" src="/_blob/${f.asset}" alt="${E(f.caption || 'תמונה')}"><figcaption>${E(f.caption)} ${delBtn(f.id)}</figcaption></figure>`).join('')}</div>`;
 const linkLi = l => safe(l[1]) ? `<li><a href="${E(l[1])}" target="_blank" rel="noopener">${E(l[0])}</a> <span class="tag un">${E(l[2])}</span></li>` : '';
@@ -123,7 +124,22 @@ const findCard = (x, way) => {
 const results = R => `<p class="soft" role="status">${R.length === 1 ? 'ממצא אחד' : R.length + ' ממצאים'}${Object.values(F0).some(Boolean) ? ' <button type="button" class="del" data-clear>ניקוי הסינון</button>' : ''}</p>` + (R.map(x => `<details class="full"><summary><span>${E(x.i.title)}${x.i.level && x.i.level !== 'כתוב במקור' ? ` <small>${E(x.i.level)}</small>` : ''}</span></summary>${findCard(x)}</details>`).join('') || (ready ? '<p class="soft">אין ממצאים לחיפוש הזה.</p>' : ''));
 const refind = () => { $('#fr').innerHTML = results(findings().filter(found)); };
 const era = () => `<section class="band dark"><h2>אנשי ירושלים של פעם</h2><p class="soft" style="margin:10px 0 24px;max-width:62ch">אנשים שחיו בארץ באותם ימים. אלה לא בני המשפחה. רוב הצילומים הם מהפרסומים של פנחס גרייבסקי, שהוציא גם את החוברת על רבי אברהם יעקב.</p><div class="era">${ERA.map(([f, n, t, w]) => `<figure class="${w ? 'w' : ''}"><img class="old" loading="lazy" src="img/${f}.jpg" alt="${E(n)}"><figcaption><b>${E(n)}</b><small>${E(t)}</small></figcaption></figure>`).join('')}</div></section>`;
+// כל הקישורים שבאתר, פעם אחת כל כתובת, לפי האתר שבו הם נמצאים
+const SITES = [[/cohen-family\/books/, 'הספרים של המשפחה'], [/hebrewbooks\.org/, 'HebrewBooks: ספרים סרוקים'], [/benyehuda\.org/, 'פרויקט בן יהודה'], [/archive\.org/, 'Internet Archive'], [/books\.google/, 'Google Books'], [/geni\.com/, 'Geni: אילנות יוחסין'], [/cityofdavid|billiongraves|gravez|litvaksig|jewishgen|jgarchive|montefiore/i, 'קברים, מפקדים ומאגרי יוחסין'], [/chabadlibrary\.org/, 'ספריית חב״ד'], [/tidhar/, 'אנציקלופדיה תדהר'], [/wikipedia|wikisource|wikimedia/, 'ויקיפדיה וויקיטקסט'], [/loc\.gov/, 'ספריית הקונגרס']];
+const allLinks = () => {
+  const M = new Map(), add = (t, u, w) => { if (!safe(u)) return; const k = u.replace(/\/$/, ''), o = M.get(k) || { t, u, w: new Set() }; if (w && get(w)) o.w.add(w); M.set(k, o); };
+  add('הספרים ״כהן שלו היה״ ו״שבט יהודה״', 'https://1800israel-bot.github.io/cohen-family/books/', 'gra1');
+  all().forEach(p => (p.links || []).forEach(l => Array.isArray(l) ? add(l[0], l[1], p.id) : add(l.t, l.u, p.id)));
+  items.forEach(i => { (i.links || []).forEach(l => add(l.t, l.u, i.person)); add(i.type === 'link' ? i.title : BOOKS[i.url] || (i.type === 'doc' ? i.book : i.by) || i.title, i.url, i.person); });
+  const G = new Map([...SITES.map(s => [s[1], []]), ['אתרים נוספים', []]]);
+  M.forEach(o => G.get((SITES.find(s => s[0].test(o.u)) || [0, 'אתרים נוספים'])[1]).push(o));
+  return [...G].filter(g => g[1].length);
+};
 const V = {
+  links() {
+    const G = allLinks(), n = G.reduce((a, g) => a + g[1].length, 0);
+    return `<section class="band"><h2>קישורים</h2><p style="margin:12px 0 18px;max-width:62ch">כל הספרים והאתרים שהמחקר נשען עליהם, במקום אחד. ליד כל קישור כתוב על מי הוא. ${n} קישורים.</p>${G.map(([t, L], i) => `<details class="full" ${i ? '' : 'open'}><summary>${E(t)} <small>${L.length}</small></summary><ul class="pl">${L.map(o => `<li><a href="${E(o.u)}" target="_blank" rel="noopener">${E(o.t)}</a> ${[...o.w].map(p => `<button type="button" class="del" data-p="${E(p)}">${E(title(get(p)))}</button>`).join('')}</li>`).join('')}</ul></details>`).join('')}</section>`;
+  },
   home() {
     const L = house === 'fam' ? fam : HIST.filter(p => p.house === house), h = HOUSES.find(x => x.id === house);
     return `<section class="hero"><img class="old main" src="img/walk.jpg" alt="צילום ישן: שני יהודים בסמטה בירושלים"><img class="old two" src="img/street.jpg" alt=""><img class="old three" src="img/arch3.jpg" alt=""><div class="heroText"><h1>שושלת משפחת כהן</h1><p>האילן, התמונות והסיפורים של הבית שלנו.</p></div></section>
